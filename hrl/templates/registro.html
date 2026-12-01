@@ -1,0 +1,101 @@
+{% extends "acceso_base.html" %}
+{% block titulo %}Solicitar cuenta{% endblock %}
+{% block ancho %}ancha{% endblock %}
+{% block contenido %}
+{% set iconos = {"ADMISION":"bi-calendar-check","FARMACIA":"bi-capsule","MED_MI":"bi-heart-pulse","MED_CARD":"bi-activity","MED_PED":"bi-balloon-heart"} %}
+<a href="{{ url_for('login') }}" class="small text-decoration-none"><i class="bi bi-chevron-left"></i> Volver al inicio de sesión</a>
+<h1 class="mt-2">Solicitar una cuenta</h1>
+<p class="sub">Complete sus datos. La DITI revisará la solicitud y activará su cuenta según su función en el hospital.</p>
+<form method="post" id="form-registro" data-espera="Enviando solicitud…" novalidate>
+  {{ csrf() }}
+  <label class="form-label">1. Tipo de cuenta</label>
+  <div class="tipo-cuenta mb-4">
+    {% for codigo, rol, esp, etiqueta in opciones %}
+    <div><input type="radio" name="tipo_cuenta" id="tc-{{ codigo }}" value="{{ codigo }}" data-rol="{{ rol }}" {{ 'checked' if f.get('tipo_cuenta') == codigo }} required>
+      <label for="tc-{{ codigo }}"><i class="bi {{ iconos[codigo] }}"></i><span>{{ etiqueta }}</span></label></div>
+    {% endfor %}
+  </div>
+
+  <label class="form-label">2. Identificación</label>
+  <div class="row g-3 mb-1">
+    <div class="col-sm-5">
+      <label class="form-label small text-muted" for="dni">DNI</label>
+      <div class="input-group">
+        <input class="form-control" id="dni" name="dni" inputmode="numeric" maxlength="8" pattern="\d{8}" value="{{ f.get('dni','') }}" placeholder="8 dígitos" required>
+        <button class="btn btn-outline-primary" type="button" id="btn-dni"><i class="bi bi-search"></i></button>
+      </div>
+    </div>
+    <div class="col-sm-7 d-flex align-items-end"><div id="dni-estado" class="small text-muted">Al escribir los 8 dígitos sus nombres se completan con el padrón de RENIEC.</div></div>
+    <div class="col-sm-6"><label class="form-label small text-muted" for="nombres">Nombres</label>
+      <input class="form-control" id="nombres" name="nombres" value="{{ f.get('nombres','') }}" required></div>
+    <div class="col-sm-6"><label class="form-label small text-muted" for="apellidos">Apellidos</label>
+      <input class="form-control" id="apellidos" name="apellidos" value="{{ f.get('apellidos','') }}" required></div>
+    <div class="col-sm-6 d-none" id="grupo-cmp"><label class="form-label small text-muted" for="colegiatura">N.° de colegiatura (CMP)</label>
+      <input class="form-control" id="colegiatura" name="colegiatura" inputmode="numeric" value="{{ f.get('colegiatura','') }}" placeholder="Ej.: 045123">
+      <div class="form-text">Su DNI se compara con el certificado de su DNIe al firmar.</div></div>
+    <div class="col-sm-6"><label class="form-label small text-muted" for="correo">Correo de contacto</label>
+      <input class="form-control" id="correo" name="correo" type="email" value="{{ f.get('correo','') }}" placeholder="nombre@correo.pe" required></div>
+  </div>
+
+  <label class="form-label mt-4">3. Acceso</label>
+  <div class="row g-3">
+    <div class="col-sm-6"><label class="form-label small text-muted" for="usuario">Usuario</label>
+      <input class="form-control" id="usuario" name="usuario" value="{{ f.get('usuario','') }}" autocomplete="username" required>
+      <div class="form-text">Se sugiere a partir de su nombre; puede cambiarlo.</div></div>
+    <div class="col-sm-6"></div>
+    <div class="col-sm-6"><label class="form-label small text-muted" for="clave">Clave</label>
+      <div class="input-group"><input class="form-control" id="clave" name="clave" type="password" autocomplete="new-password" data-medidor="medidor" data-minimo="10" required>
+        <button class="btn btn-ver" type="button" data-ver-clave="clave"><i class="bi bi-eye"></i></button></div>
+      <div class="medidor"><span id="medidor"></span></div>
+      <ul class="reglas"><li data-regla-de="clave" data-regla="largo">10 caracteres o más</li><li data-regla-de="clave" data-regla="letras">Letras</li>
+        <li data-regla-de="clave" data-regla="numeros">Números</li><li data-regla-de="clave" data-regla="simbolo">Un símbolo (recomendado)</li></ul></div>
+    <div class="col-sm-6"><label class="form-label small text-muted" for="confirmacion">Repita la clave</label>
+      <input class="form-control" id="confirmacion" name="confirmacion" type="password" autocomplete="new-password" required></div>
+  </div>
+  <div class="form-check mt-4">
+    <input class="form-check-input" type="checkbox" id="acepta" name="acepta" value="1" required>
+    <label class="form-check-label small" for="acepta">Me comprometo a usar el sistema solo para mis funciones, a no compartir mi clave y a proteger
+      la confidencialidad de los datos de los pacientes (Ley N.° 29733 y política POL-SI-03 del HRL).</label>
+  </div>
+  <button class="btn btn-primary btn-lg w-100 mt-4" type="submit"><i class="bi bi-send me-2"></i>Enviar solicitud</button>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const dni = document.getElementById("dni"), est = document.getElementById("dni-estado");
+  const nom = document.getElementById("nombres"), ape = document.getElementById("apellidos");
+  const usuario = document.getElementById("usuario");
+  let usuarioTocado = !!usuario.value, ultimo = "";
+  const sinTildes = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ñ/gi, "n").toLowerCase();
+  function sugerir() {
+    if (usuarioTocado || !nom.value || !ape.value) return;
+    usuario.value = sinTildes(nom.value.trim()[0] + ape.value.trim().split(/\s+/)[0]).replace(/[^a-z0-9]/g, "");
+  }
+  usuario.addEventListener("input", () => { usuarioTocado = true; });
+  [nom, ape].forEach((c) => c.addEventListener("input", sugerir));
+  async function buscar() {
+    const v = dni.value.trim();
+    if (!/^\d{8}$/.test(v) || v === ultimo) return;
+    ultimo = v;
+    est.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Consultando RENIEC…';
+    const r = await HRL.consultarDNI(`/api/registro/dni/${v}`);
+    if (r.ok) {
+      nom.value = r.nombres; ape.value = r.apellidos; nom.readOnly = ape.readOnly = true;
+      est.innerHTML = `${HRL.etiquetaFuente(r.fuente, r.proveedor)} <span class="text-success fw-semibold ms-1"><i class="bi bi-check-circle-fill"></i> ${HRL.esc(r.nombre_completo)}</span>`;
+      sugerir();
+    } else {
+      est.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-circle"></i> ${HRL.esc(r.mensaje || "No se encontraron datos.")}</span> Escriba sus nombres tal como figuran en su DNI.`;
+      nom.readOnly = ape.readOnly = false;
+    }
+  }
+  dni.addEventListener("input", () => { dni.value = dni.value.replace(/\D/g, "").slice(0, 8); if (dni.value.length === 8) buscar(); else { ultimo = ""; nom.readOnly = ape.readOnly = false; } });
+  document.getElementById("btn-dni").addEventListener("click", () => { ultimo = ""; buscar(); });
+  if (dni.value.length === 8) buscar();
+  const cmp = document.getElementById("grupo-cmp");
+  function rol() { const s = document.querySelector("input[name=tipo_cuenta]:checked"); cmp.classList.toggle("d-none", !(s && s.dataset.rol === "MEDICO")); }
+  document.querySelectorAll("input[name=tipo_cuenta]").forEach((r) => r.addEventListener("change", rol));
+  rol();
+})();
+</script>
+{% endblock %}

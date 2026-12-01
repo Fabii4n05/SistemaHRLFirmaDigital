@@ -1,0 +1,39 @@
+# Credenciales privadas
+.env
+.env.*
+!.env.example
+
+# Entornos virtuales
+.venv/
+venv/
+
+# Archivos temporales de Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Bases de datos locales
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Certificados y claves privadas
+herramientas/certificados_prueba/
+*.key
+*.pfx
+*.p12
+
+# Vercel
+.vercel/
+
+# Editores
+.vscode/
+.idea/
+
+# Otros archivos
+*.zip
+*.log
+*.bak
+Thumbs.db
+.DS_Store

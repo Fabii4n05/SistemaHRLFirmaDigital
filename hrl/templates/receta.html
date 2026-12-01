@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado %}
+{% block titulo %}Receta{% endblock %}
+{% block contenido %}
+{% set a = rec.atencion %}
+<div class="encabezado"><div><div class="migas"><a href="{{ url_for('farmacia') }}">Farmacia</a> / Receta</div>
+  <h1>Receta {{ doc.codigo if doc else rec.id }}</h1>
+  <p>{{ a.paciente.nombres }} {{ a.paciente.apellidos }} (DNI {{ a.paciente.dni }}) · {{ a.medico.nombre }} · {{ a.cita.especialidad.nombre }} · {{ estado(rec.estado) }}</p></div></div>
+{% if verificacion and verificacion.ok %}
+  <div class="resultado ok mb-4"><i class="bi bi-patch-check-fill"></i><div><b class="fs-5">Firma verificada</b><br>Firmada por {{ doc.firmante_nombre }} (DNI {{ doc.firmante_dni }}) el {{ doc.fecha_firma|fecha }}.
+    El archivo no cambió desde que se firmó (SHA-256 coincide).</div></div>
+{% elif verificacion %}
+  <div class="resultado mal mb-4"><i class="bi bi-x-octagon-fill"></i><div><b class="fs-5">El archivo firmado no pasó la verificación</b><br>Hash: {{ 'correcto' if verificacion.hash_ok else 'no coincide' }} · firma: {{ 'válida' if verificacion.firma_ok else 'no válida' }}. No se puede dispensar.</div></div>
+{% else %}
+  <div class="resultado mal mb-4"><i class="bi bi-lock-fill"></i><div><b class="fs-5">Receta sin firma digital</b><br>El médico debe firmarla con su DNIe antes de que farmacia la dispense.</div></div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-lg-8"><div class="card"><div class="card-header"><i class="bi bi-capsule text-primary"></i><h2>Medicamentos</h2></div>
+    <div class="table-responsive"><table class="table">
+      <thead><tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Días</th><th>Cantidad</th><th>Stock</th></tr></thead><tbody>
+      {% for it in rec.items %}<tr><td><b>{{ it.medicamento.nombre }}</b><br><small class="text-muted">{{ it.medicamento.presentacion }}</small></td><td>{{ it.dosis or '—' }}</td>
+        <td>{{ it.frecuencia or '—' }}</td><td>{{ it.duracion_dias or '—' }}</td><td class="fw-bold">{{ it.cantidad }}</td>
+        <td><span class="est {{ 'est-mal' if it.medicamento.stock < it.cantidad else 'est-ok' }}">{{ it.medicamento.stock }}</span></td></tr>{% endfor %}
+      </tbody></table></div></div></div>
+  <div class="col-lg-4"><div class="card"><div class="card-header"><i class="bi bi-bag-check text-primary"></i><h2>Dispensación</h2></div><div class="card-body">
+    {% if rec.estado == 'DISPENSADA' %}
+      <p class="mb-0">Dispensada el <b>{{ rec.dispensacion.fecha|fecha }}</b> por {{ rec.dispensacion.usuario.nombre }}. {{ rec.dispensacion.observacion or '' }}</p>
+    {% else %}
+      <form method="post" data-espera="Dispensando…">
+        {{ csrf() }}
+        <label class="form-label" for="observacion">Observación (opcional)</label><input class="form-control mb-3" id="observacion" name="observacion">
+        <button class="btn btn-success w-100" {{ '' if verificacion and verificacion.ok else 'disabled' }}><i class="bi bi-bag-check me-1"></i>Dispensar</button>
+      </form>
+    {% endif %}
+    {% if doc and doc.estado == 'FIRMADO' %}<a class="btn btn-light w-100 mt-2" href="{{ url_for('doc_firmado', did=doc.id) }}" target="_blank"><i class="bi bi-file-earmark-pdf me-1"></i>Ver receta firmada</a>{% endif %}
+  </div></div></div>
+</div>
+{% endblock %}

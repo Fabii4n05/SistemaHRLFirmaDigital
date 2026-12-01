@@ -1,0 +1,63 @@
+erDiagram
+    ESPECIALIDADES ||--o{ USUARIOS : "agrupa médicos"
+    ESPECIALIDADES ||--o{ CITAS : "en"
+    PACIENTES ||--o{ CITAS : "tiene"
+    USUARIOS ||--o{ CITAS : "atiende"
+    CITAS ||--o| ATENCIONES : "genera"
+    CIE10 ||--o{ ATENCIONES : "diagnóstico"
+    ATENCIONES ||--o| RECETAS : "emite"
+    ATENCIONES ||--o| INTERCONSULTAS : "deriva"
+    RECETAS ||--|{ RECETA_ITEMS : "contiene"
+    MEDICAMENTOS ||--o{ RECETA_ITEMS : "indicado"
+    RECETAS ||--o| DISPENSACIONES : "se dispensa"
+    ATENCIONES ||--|{ DOCUMENTOS : "PDF de atención y receta"
+    ARCHIVOS ||--o{ DOCUMENTOS : "original y firmado"
+    DOCUMENTOS ||--o{ INTENTOS_FIRMA : "validaciones"
+    USUARIOS ||--o{ NOTIFICACIONES : "recibe"
+    CITAS ||--o{ NOTIFICACIONES : "avisa"
+    USUARIOS ||--o{ AUDITORIA : "acciones"
+
+    USUARIOS {
+        int id PK
+        string usuario UK
+        string rol "ADMISION, MEDICO, FARMACIA, ADMIN"
+        string dni "se compara con el certificado del DNIe"
+        string estado "ACTIVO, PENDIENTE, RECHAZADO, INACTIVO"
+        int intentos_fallidos
+        datetime bloqueado_hasta
+    }
+    PACIENTES {
+        int id PK
+        string dni UK
+        string nombres
+        string apellidos
+        bool tiene_sis
+        string origen_datos "RENIEC, MANUAL, DEMO"
+    }
+    CITAS {
+        int id PK
+        int paciente_id FK
+        int medico_id FK
+        date fecha
+        string hora
+        string estado
+    }
+    DOCUMENTOS {
+        int id PK
+        string codigo UK "ATE-000001, REC-000001"
+        string estado "PENDIENTE, FIRMADO"
+        string hash_original "SHA-256"
+        string firmante_dni
+    }
+    ARCHIVOS {
+        int id PK
+        string nombre
+        string sha256
+        bytes datos "PDF guardado en Supabase"
+    }
+    NOTIFICACIONES {
+        int id PK
+        int usuario_id FK
+        string tipo "CITA_ASIGNADA, ..."
+        bool leida
+    }

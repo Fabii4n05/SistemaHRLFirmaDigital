@@ -1,0 +1,42 @@
+{% extends "acceso_base.html" %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<h1>Bienvenido</h1>
+<p class="sub">Ingrese con su usuario institucional para continuar.</p>
+<form method="post" data-espera="Ingresando…" autocomplete="on">
+  {{ csrf() }}
+  <div class="mb-3">
+    <label class="form-label" for="usuario">Usuario</label>
+    <div class="input-group">
+      <span class="input-group-text"><i class="bi bi-person"></i></span>
+      <input class="form-control" id="usuario" name="usuario" autocomplete="username" autofocus required placeholder="Su usuario del sistema">
+    </div>
+  </div>
+  <div class="mb-2">
+    <label class="form-label" for="clave">Clave</label>
+    <div class="input-group">
+      <span class="input-group-text"><i class="bi bi-lock"></i></span>
+      <input class="form-control" id="clave" name="clave" type="password" autocomplete="current-password" required placeholder="Su clave">
+      <button class="btn btn-ver" type="button" data-ver-clave="clave" aria-label="Mostrar clave"><i class="bi bi-eye"></i></button>
+    </div>
+  </div>
+  <div class="d-flex justify-content-between align-items-center mb-4 small">
+    <span class="text-muted"><i class="bi bi-shield-lock"></i> Se bloquea tras 5 intentos fallidos</span>
+    <a href="#" data-bs-toggle="modal" data-bs-target="#modalOlvido" class="fw-semibold text-decoration-none">¿Olvidó su clave?</a>
+  </div>
+  <button class="btn btn-primary btn-lg w-100" type="submit"><i class="bi bi-box-arrow-in-right me-2"></i>Ingresar</button>
+</form>
+<p class="text-center mt-4 mb-0">¿Es personal nuevo del hospital? <a href="{{ url_for('registro') }}" class="fw-semibold text-decoration-none">Solicite su cuenta</a></p>
+<div class="aviso-legal"><i class="bi bi-info-circle"></i><span>Uso exclusivo del personal autorizado del HRL. Los accesos quedan registrados
+  (ISO/IEC 27001 – 8.15) y los datos de pacientes están protegidos por la Ley N.° 29733.</span></div>
+
+<div class="modal fade" id="modalOlvido" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title"><i class="bi bi-key me-2"></i>¿Olvidó su clave?</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <p>Por seguridad, la clave se restablece con <b>Soporte técnico de la DITI</b>, que verifica su identidad y le entrega una clave temporal.</p>
+    <p class="mb-0">Al ingresar con la clave temporal, el sistema le pedirá crear una nueva (política de control de acceso POL-SI-03).</p>
+  </div>
+  <div class="modal-footer"><button class="btn btn-primary" data-bs-dismiss="modal">Entendido</button></div>
+</div></div></div>
+
+{% endblock %}

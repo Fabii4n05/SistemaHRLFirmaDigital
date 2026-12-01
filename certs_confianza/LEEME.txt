@@ -1,0 +1,24 @@
+CERTIFICADOS DE CONFIANZA (OPCIONAL)
+====================================
+
+Esta carpeta sirve para que el sistema compruebe que el certificado del DNIe
+fue emitido por RENIEC (comprobación "Cadena de confianza").
+
+Esta comprobación solo se muestra y se exige si se activa EXIGIR_CADENA_RENIEC=1.
+Por defecto (EXIGIR_CADENA_RENIEC=0) no aparece en la validación y el sistema
+igual verifica la firma, la integridad del PDF y que sea el mismo documento.
+
+Cómo obtener los certificados de RENIEC desde un PDF ya firmado con el DNIe:
+  1. Abra el PDF firmado con Firma Perú en Adobe Acrobat Reader.
+  2. Abra el panel de firmas, haga clic derecho en la firma y elija
+     "Mostrar propiedades de la firma" > "Mostrar certificado del firmante".
+  3. En la ventana del certificado se ve la cadena (de la raíz al firmante).
+     Seleccione el certificado de arriba (raíz) y use "Exportar" para
+     guardarlo como archivo .cer. Haga lo mismo con el certificado intermedio.
+  4. Copie esos archivos .cer en esta carpeta y reinicie la aplicación.
+
+Para revisar una firma sin Adobe, también puede subir el PDF al Validador de
+firmas digitales de Firma Perú: https://apps.firmaperu.gob.pe/web/validador.xhtml
+
+Formatos aceptados: .cer, .crt, .pem, .der
+No copie aquí el certificado personal del médico: solo los de la entidad emisora.

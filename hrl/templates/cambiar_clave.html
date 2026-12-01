@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Cambiar clave{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Cambiar clave</h1>
+  <p>{% if usuario.debe_cambiar_clave %}Está usando una clave temporal. Por seguridad, cree una clave personal para continuar.{% else %}Use una clave que no use en otros sistemas.{% endif %}</p></div></div>
+<div class="row"><div class="col-lg-6">
+<div class="card"><div class="card-body">
+<form method="post" data-espera="Guardando…">
+  {{ csrf() }}
+  <div class="mb-3"><label class="form-label" for="actual">Clave actual</label>
+    <div class="input-group"><input class="form-control" id="actual" name="actual" type="password" autocomplete="current-password" required>
+      <button class="btn btn-ver" type="button" data-ver-clave="actual"><i class="bi bi-eye"></i></button></div></div>
+  <div class="mb-3"><label class="form-label" for="nueva">Clave nueva</label>
+    <div class="input-group"><input class="form-control" id="nueva" name="nueva" type="password" autocomplete="new-password" data-medidor="medidor" data-minimo="10" required>
+      <button class="btn btn-ver" type="button" data-ver-clave="nueva"><i class="bi bi-eye"></i></button></div>
+    <div class="medidor"><span id="medidor"></span></div>
+    <ul class="reglas"><li data-regla-de="nueva" data-regla="largo">10 caracteres o más</li><li data-regla-de="nueva" data-regla="letras">Letras</li>
+      <li data-regla-de="nueva" data-regla="numeros">Números</li><li data-regla-de="nueva" data-regla="simbolo">Un símbolo (recomendado)</li></ul></div>
+  <div class="mb-4"><label class="form-label" for="confirmacion">Repita la clave nueva</label>
+    <input class="form-control" id="confirmacion" name="confirmacion" type="password" autocomplete="new-password" required></div>
+  <button class="btn btn-primary"><i class="bi bi-key me-2"></i>Guardar clave</button>
+</form>
+</div></div></div>
+<div class="col-lg-6 mt-3 mt-lg-0"><div class="card"><div class="card-body small">
+  <h2 class="h6"><i class="bi bi-shield-check me-1"></i>Política de claves del HRL (POL-SI-03)</h2>
+  <ul class="mb-0 text-muted">
+    <li>Al menos 10 caracteres, con letras y números; sin su usuario ni su DNI.</li>
+    <li>Se bloquea la cuenta 15 minutos después de 5 intentos fallidos.</li>
+    <li>La sesión se cierra tras {{ minutos_sesion }} minutos sin uso.</li>
+    <li>No comparta su clave ni la anote en papeles visibles.</li>
+  </ul></div></div></div>
+</div>
+{% endblock %}

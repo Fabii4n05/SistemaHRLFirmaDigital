@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado %}
+{% block titulo %}Atención {{ at.id }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><div class="migas"><a href="{{ url_for('medico') if usuario.rol == 'MEDICO' else url_for('reporte') }}">{{ 'Mi agenda' if usuario.rol == 'MEDICO' else 'Reporte' }}</a> / Atención {{ at.id }}</div>
+    <h1>{{ at.paciente.nombres }} {{ at.paciente.apellidos }}</h1>
+    <p>{{ at.cita.especialidad.nombre }} · {{ at.medico.nombre }} (DNI {{ at.medico.dni }}) · {{ at.creado_en|fecha }} · {{ estado(at.estado) }}</p></div>
+</div>
+
+<div class="card mb-4"><div class="card-header"><i class="bi bi-info-circle text-primary"></i><h2>Cómo firmar cada documento</h2></div><div class="card-body">
+  <div class="pasos">
+    <div class="paso"><b>Descargar</b>Pulse «Descargar PDF» y guárdelo en su PC.</div>
+    <div class="paso"><b>Firmar en Firma Perú</b>Inserte su DNIe en el lector, abra el Firmador de Firma Perú, seleccione el PDF, elija el motivo y la firma visible, pulse «Firmar» e ingrese su PIN.</div>
+    <div class="paso"><b>Subir</b>Suba el PDF firmado. Se verifica la firma, la integridad y que sea el mismo documento{% if config.VALIDAR_DNI_MEDICO %}, y que el DNI sea {{ at.medico.dni }}{% endif %}.</div>
+    <div class="paso"><b>Bloqueo</b>Si todo es correcto, el documento queda firmado y ya no se puede modificar.</div>
+  </div>
+</div></div>
+
+<div class="row g-4">
+{% for d in at.documentos %}
+  <div class="col-lg-6"><div class="card h-100">
+    <div class="card-header"><i class="bi {{ 'bi-file-earmark-medical' if d.tipo == 'ATENCION' else 'bi-capsule' }} text-primary"></i><h2>{{ d.nombre_tipo }}</h2>
+      <span class="codigo ms-1">{{ d.codigo }}</span><span class="acc">{{ estado(d.estado) }}</span></div>
+    <div class="card-body">
+      <p class="small text-muted mb-3"><i class="bi bi-fingerprint"></i> SHA-256 del original: <span class="codigo">{{ d.hash_original[:24] }}…</span></p>
+      {% if d.estado == 'FIRMADO' %}
+        <div class="resultado ok mb-3"><i class="bi bi-patch-check-fill"></i><div><b>Firmado por {{ d.firmante_nombre }}</b><br>
+          <small>DNI {{ d.firmante_dni }} · {{ d.fecha_firma|fecha }} · Emisor: {{ d.firmante_emisor }}{% if config.EXIGIR_CADENA_RENIEC %}<br>Cadena de confianza:
+          {{ 'verificada' if d.cadena_confianza else 'no verificada' }}{% endif %}</small></div></div>
+        <a class="btn btn-success btn-sm" href="{{ url_for('doc_firmado', did=d.id) }}" target="_blank"><i class="bi bi-file-earmark-check me-1"></i>Ver PDF firmado</a>
+      {% else %}
+        <a class="btn btn-light btn-sm mb-3" href="{{ url_for('doc_original', did=d.id) }}"><i class="bi bi-download me-1"></i>Descargar PDF para firmar</a>
+        {% if usuario.rol == 'MEDICO' %}
+        <form method="post" action="{{ url_for('doc_subir', did=d.id) }}" enctype="multipart/form-data" data-espera="Validando firma…">
+          {{ csrf() }}
+          <label class="form-label">PDF firmado con Firma Perú</label>
+          <div class="input-group"><input class="form-control" type="file" name="archivo" accept="application/pdf" required>
+            <button class="btn btn-primary"><i class="bi bi-upload me-1"></i>Subir y validar</button></div>
+        </form>
+        {% endif %}
+      {% endif %}
+      {% if d.intentos %}
+      <details class="mt-3"><summary class="small text-muted">Intentos de firma ({{ d.intentos|length }})</summary>
+        <table class="table table-sm mt-2"><tbody>{% for i in d.intentos %}
+          <tr><td class="small">{{ i.fecha|fecha }}</td><td class="small text-truncate" style="max-width:160px">{{ i.nombre_archivo }}</td><td>{{ estado(i.resultado) }}</td>
+            <td class="text-end"><a class="small" href="{{ url_for('doc_resultado', did=d.id, iid=i.id) }}">detalle</a></td></tr>{% endfor %}</tbody></table>
+      </details>
+      {% endif %}
+    </div>
+  </div></div>
+{% endfor %}
+</div>
+
+<div class="card mt-4"><div class="card-header"><i class="bi bi-journal-medical text-primary"></i><h2>Contenido registrado</h2></div><div class="card-body">
+  <dl class="row mb-0">
+    <dt class="col-sm-3">Motivo</dt><dd class="col-sm-9">{{ at.motivo }}</dd>
+    <dt class="col-sm-3">Examen</dt><dd class="col-sm-9">{{ at.examen or '—' }}</dd>
+    <dt class="col-sm-3">Diagnóstico</dt><dd class="col-sm-9">CIE-10 {{ at.cie10.codigo }} – {{ at.cie10.descripcion }} {{ ('· ' ~ at.diagnostico_detalle) if at.diagnostico_detalle }}</dd>
+    <dt class="col-sm-3">Indicaciones</dt><dd class="col-sm-9">{{ at.indicaciones or '—' }}</dd>
+    {% if at.receta %}<dt class="col-sm-3">Receta</dt><dd class="col-sm-9">{% for it in at.receta.items %}{{ it.medicamento.nombre }} ({{ it.cantidad }}){{ ', ' if not loop.last }}{% endfor %} · {{ estado(at.receta.estado) }}</dd>{% endif %}
+    {% if at.interconsulta %}<dt class="col-sm-3">Interconsulta</dt><dd class="col-sm-9">{{ at.interconsulta.especialidad_destino.nombre }} · {{ estado(at.interconsulta.estado) }}</dd>{% endif %}
+  </dl>
+</div></div>
+{% endblock %}

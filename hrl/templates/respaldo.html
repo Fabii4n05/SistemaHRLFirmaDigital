@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import kpi as tarjeta, vacio %}
+{% block titulo %}Respaldo{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><div class="migas">Gestión DITI</div><h1>Respaldo de la información</h1>
+  <p>Copia de los datos y de los PDF firmados (ISO/IEC 27001 – control 8.13). Cada archivo del respaldo lleva su huella SHA-256 para verificar su integridad.</p></div></div>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(conteo.tablas, "Tablas de datos", "bi-database", "tono-azul") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(conteo.firmados, "PDF firmados", "bi-file-earmark-check", "tono-verde") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(conteo.archivos, "Archivos guardados", "bi-archive", "tono-teal") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(conteo.pacientes, "Pacientes", "bi-people", "tono-violeta") }}</div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><i class="bi bi-cloud-arrow-down text-primary"></i><h2>Descargar respaldo</h2></div><div class="card-body">
+    <p>Genera un archivo ZIP con:</p>
+    <ul class="small"><li>Todas las tablas en formato JSON (carpeta <span class="codigo">datos/</span>).</li>
+      <li>Los PDF firmados con DNIe (carpeta <span class="codigo">pdf_firmados/</span>).</li>
+      <li>Un manifiesto con la huella SHA-256 de cada archivo.</li></ul>
+    <form method="post">{{ csrf() }}<button class="btn btn-primary"><i class="bi bi-download me-1"></i>Descargar respaldo ahora</button></form>
+    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle"></i><div>
+      {% if es_supabase %}La base de datos está en <b>Supabase</b>, que además mantiene sus propias copias según el plan contratado.{% else %}La base de datos es un archivo SQLite local.{% endif %}
+      Según la política POL-SI-02, guarde una copia semanal <b>fuera de línea</b> (disco desconectado y con llave).</div></div>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><i class="bi bi-clock-history text-primary"></i><h2>Últimos respaldos</h2></div>
+    <ul class="list-group list-group-flush">
+      {% for r in ultimos %}<li class="list-group-item small"><b>{{ r.fecha|fecha }}</b> · {{ r.usuario.usuario if r.usuario else '—' }}<br><span class="text-muted text-break">{{ r.detalle }}</span></li>
+      {% else %}<li class="list-group-item">{{ vacio("bi-archive", "Aún no se ha descargado ningún respaldo.") }}</li>{% endfor %}
+    </ul></div></div>
+</div>
+{% endblock %}

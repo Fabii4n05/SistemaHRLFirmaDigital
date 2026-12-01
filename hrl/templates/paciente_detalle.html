@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado, vacio %}
+{% block titulo %}{{ p.nombres }} {{ p.apellidos }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div class="d-flex gap-3 align-items-center">
+    <span class="avatar" style="width:60px;height:60px;font-size:1.3rem">{{ (p.nombres ~ ' ' ~ p.apellidos)|iniciales }}</span>
+    <div><div class="migas"><a href="{{ url_for('pacientes') }}">Pacientes</a> / Ficha</div><h1>{{ p.nombres }} {{ p.apellidos }}</h1>
+      <p>DNI {{ p.dni }}{% if p.edad is not none %} · {{ p.edad }} años{% endif %}{% if p.sexo in ('F','M') %} · {{ 'Femenino' if p.sexo == 'F' else 'Masculino' }}{% endif %}
+        · {% if p.tiene_sis %}<span class="chip"><i class="bi bi-shield-plus"></i>SIS</span>{% else %}Sin SIS{% endif %}</p></div>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('cita_nueva', dni=p.dni) }}"><i class="bi bi-calendar2-plus me-1"></i>Programar cita</a>
+</div>
+<div class="row g-4">
+  <div class="col-lg-4"><div class="card"><div class="card-header"><i class="bi bi-person-vcard text-primary"></i><h2>Datos</h2></div><div class="card-body">
+    <dl class="row mb-0 small">
+      <dt class="col-5">DNI</dt><dd class="col-7">{{ p.dni }}</dd>
+      {% if p.fecha_nacimiento %}<dt class="col-5">Nacimiento</dt><dd class="col-7">{{ p.fecha_nacimiento|fecha('%d/%m/%Y') }}</dd>{% endif %}
+      <dt class="col-5">Origen de datos</dt><dd class="col-7">{{ 'Padrón de RENIEC (consulta por DNI)' if p.origen_datos == 'RENIEC' else 'Escrito del DNI físico' }}</dd>
+      <dt class="col-5">Registrado</dt><dd class="col-7">{{ p.creado_en|fecha }}</dd>
+    </dl></div></div></div>
+  <div class="col-lg-8"><div class="card"><div class="card-header"><i class="bi bi-clock-history text-primary"></i><h2>Historial de citas</h2><span class="chip ms-1">{{ citas|length }}</span></div>
+    <div class="table-responsive"><table class="table table-hover"><thead><tr><th>Fecha</th><th>Especialidad</th><th>Médico</th><th>Estado</th></tr></thead><tbody>
+    {% for c in citas %}<tr><td>{{ c.fecha|fecha('%d/%m/%Y') }} {{ c.hora }}</td><td>{{ c.especialidad.nombre }}</td><td>{{ c.medico.nombre }}</td><td>{{ estado(c.estado) }}</td></tr>
+    {% else %}<tr><td colspan="4">{{ vacio("bi-calendar-x", "Aún no tiene citas.") }}</td></tr>{% endfor %}
+    </tbody></table></div></div></div>
+</div>
+{% endblock %}

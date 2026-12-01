@@ -1,0 +1,52 @@
+{% from "_macros.html" import mensajes %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Ingresar{% endblock %} · HRL Digital – Hospital Regional Lambayeque</title>
+<link rel="icon" href="{{ url_for('static', filename='img/emblema.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ VERSION }}">
+</head>
+<body>
+<div class="acceso">
+  <section class="acceso-visual">
+    <a class="marca" href="{{ url_for('login') }}">
+      <img src="{{ url_for('static', filename='img/emblema.svg') }}" alt="">
+      <span><b>HRL Digital</b><small>Hospital Regional Lambayeque · Gobierno Regional de Lambayeque</small></span>
+    </a>
+    <h2>Historia clínica <span>firmada digitalmente</span> con el DNIe del médico</h2>
+    <p class="lema">Citas, atención, diagnóstico y farmacia en un solo flujo seguro: cada documento clínico se valida con la firma digital del DNIe antes de avanzar.</p>
+    <div class="beneficios">
+      <span><i class="bi bi-person-vcard"></i>Identificación con RENIEC</span>
+      <span><i class="bi bi-pen"></i>Firma digital con DNIe</span>
+      <span><i class="bi bi-bell"></i>Avisos en tiempo real</span>
+      <span><i class="bi bi-shield-check"></i>ISO/IEC 27001</span>
+    </div>
+    <div class="escena">
+      <div class="flotante f1"><span class="ic tono-verde"><i class="bi bi-patch-check-fill"></i></span>
+        <div><b>Firma verificada</b><small>ATE-000128 · integridad comprobada</small></div></div>
+      <div class="flotante f2"><span class="ic tono-azul"><i class="bi bi-calendar2-plus"></i></span>
+        <div><b>Nueva cita asignada</b><small>Cardiología · hoy 09:20</small></div></div>
+      <div class="flotante f3"><span class="ic tono-teal"><i class="bi bi-person-check"></i></span>
+        <div><b>Paciente identificado</b><small>Datos obtenidos de RENIEC</small></div></div>
+      <img class="hospital" src="{{ url_for('static', filename='img/hospital.svg') }}" alt="">
+    </div>
+    <div class="pie">© {{ hoy.year }} Hospital Regional Lambayeque · División de Tecnologías de la Información (DITI) · HRL Digital v{{ VERSION }}</div>
+  </section>
+  <section class="acceso-form">
+    <div class="caja {% block ancho %}{% endblock %}">
+      <div class="marca-movil"><img src="{{ url_for('static', filename='img/emblema.svg') }}" alt=""><b class="text-primary">HRL Digital</b></div>
+      {{ mensajes() }}
+      {% block contenido %}{% endblock %}
+    </div>
+  </section>
+</div>
+<script>window.HRL = {csrf: {{ csrf_token()|tojson }}};</script>
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}?v={{ VERSION }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

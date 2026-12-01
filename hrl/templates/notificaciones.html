@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import vacio %}
+{% block titulo %}Notificaciones{% endblock %}
+{% block contenido %}
+{% set iconos = {"CITA_ASIGNADA":"bi-calendar2-plus","REGISTRO_PENDIENTE":"bi-person-plus","INTERCONSULTA":"bi-arrow-left-right","RECETA_FIRMADA":"bi-capsule","CITA_CANCELADA":"bi-calendar2-x"} %}
+<div class="encabezado"><div><h1>Notificaciones</h1><p>Avisos de su trabajo en el sistema. Llegan en tiempo real a la campana de la parte superior.</p></div>
+  <button class="btn btn-light" id="todas-leidas"><i class="bi bi-check2-all me-1"></i>Marcar todas como leídas</button></div>
+<div class="card"><div class="lista">
+  {% for n in items %}
+  <a class="notif {{ '' if n.leida else 'no-leida' }}" href="{{ url_for('notificacion_abrir', nid=n.id) }}">
+    <span class="ic"><i class="bi {{ iconos.get(n.tipo, 'bi-bell') }}"></i></span>
+    <span class="flex-grow-1"><span class="t d-block">{{ n.titulo }}</span><span class="m d-block">{{ n.mensaje }}</span>
+      <span class="f d-block">{{ n.creado_en|fecha }} · {{ n.creado_en|hace }}{% if n.leida %} · revisada {{ n.leida_en|fecha if n.leida_en }}{% endif %}</span></span>
+    {% if not n.leida %}<span class="punto"></span>{% endif %}
+  </a>
+  {% else %}{{ vacio("bi-bell-slash", "No tiene notificaciones.") }}{% endfor %}
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>document.getElementById("todas-leidas").addEventListener("click", async () => { await HRL.post("/api/notificaciones/leer-todas"); location.reload(); });</script>
+{% endblock %}

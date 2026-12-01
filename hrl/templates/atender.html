@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado %}
+{% block titulo %}Atención{% endblock %}
+{% block contenido %}
+{% set p = cita.paciente %}
+<div class="encabezado">
+  <div class="d-flex gap-3 align-items-center">
+    <span class="avatar" style="width:56px;height:56px;font-size:1.2rem">{{ (p.nombres ~ ' ' ~ p.apellidos)|iniciales }}</span>
+    <div><div class="migas"><a href="{{ url_for('medico') }}">Mi agenda</a> / Atención</div><h1>{{ p.nombres }} {{ p.apellidos }}</h1>
+      <p>DNI {{ p.dni }} ·{% if p.edad is not none %} {{ p.edad }} años ·{% endif %}{% if p.sexo in ('F','M') %} {{ 'Femenino' if p.sexo == 'F' else 'Masculino' }} ·{% endif %}
+        {% if p.tiene_sis %}<span class="chip"><i class="bi bi-shield-plus"></i>SIS</span>{% else %}Sin SIS{% endif %} · {{ cita.especialidad.nombre }} · {{ cita.fecha|fecha('%d/%m/%Y') }} {{ cita.hora }}</p></div>
+  </div>
+</div>
+<form method="post" data-espera="Generando PDF…">
+  {{ csrf() }}
+  <div class="row g-4">
+    <div class="col-xl-8">
+      <div class="card mb-4"><div class="card-header"><i class="bi bi-clipboard2-pulse text-primary"></i><h2>Atención y diagnóstico</h2></div><div class="card-body">
+        <div class="mb-3"><label class="form-label" for="motivo">Motivo de consulta</label><textarea class="form-control" id="motivo" name="motivo" rows="2" required>{{ cita.observacion or '' }}</textarea></div>
+        <div class="mb-3"><label class="form-label" for="examen">Examen clínico</label><textarea class="form-control" id="examen" name="examen" rows="3" placeholder="Funciones vitales, hallazgos…"></textarea></div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-7"><label class="form-label" for="cie10">Diagnóstico (CIE-10)</label>
+            <select class="form-select" id="cie10" name="cie10" required><option value="">Seleccione…</option>
+              {% for d in cie10 %}<option value="{{ d.codigo }}">{{ d.codigo }} – {{ d.descripcion }}</option>{% endfor %}</select></div>
+          <div class="col-md-5"><label class="form-label" for="diagnostico_detalle">Detalle del diagnóstico</label><input class="form-control" id="diagnostico_detalle" name="diagnostico_detalle"></div>
+        </div>
+        <label class="form-label" for="indicaciones">Indicaciones</label><textarea class="form-control" id="indicaciones" name="indicaciones" rows="2"></textarea>
+      </div></div>
+
+      <div class="card mb-4"><div class="card-header"><i class="bi bi-capsule text-primary"></i><h2>Receta</h2><span class="acc small text-muted">Opcional · se genera un PDF aparte que también se firma</span></div>
+        <div class="table-responsive"><table class="table">
+          <thead><tr><th style="min-width:240px">Medicamento</th><th>Dosis</th><th>Frecuencia</th><th style="width:90px">Días</th><th style="width:100px">Cantidad</th></tr></thead><tbody>
+          {% for i in range(1,5) %}
+          <tr><td><select class="form-select form-select-sm" name="med_{{ i }}"><option value="">—</option>{% for m in medicamentos %}<option value="{{ m.id }}">{{ m.nombre }} {{ m.presentacion }} (stock {{ m.stock }})</option>{% endfor %}</select></td>
+            <td><input class="form-control form-control-sm" name="dosis_{{ i }}" placeholder="1 tableta"></td><td><input class="form-control form-control-sm" name="frec_{{ i }}" placeholder="cada 8 horas"></td>
+            <td><input class="form-control form-control-sm" name="dias_{{ i }}" type="number" min="1"></td><td><input class="form-control form-control-sm" name="cant_{{ i }}" type="number" min="1"></td></tr>
+          {% endfor %}</tbody></table></div></div>
+
+      <div class="card"><div class="card-header"><i class="bi bi-arrow-left-right text-primary"></i><h2>Interconsulta</h2><span class="acc small text-muted">Opcional · admisión recibe el aviso para programarla</span></div><div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-5"><label class="form-label" for="ic_especialidad">Especialidad destino</label><select class="form-select" id="ic_especialidad" name="ic_especialidad"><option value="">No derivar</option>{% for e in especialidades %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% endfor %}</select></div>
+          <div class="col-md-7"><label class="form-label" for="ic_motivo">Motivo</label><input class="form-control" id="ic_motivo" name="ic_motivo"></div>
+        </div>
+      </div></div>
+    </div>
+    <div class="col-xl-4">
+      <div class="card mb-4" style="position:sticky;top:84px">
+        <div class="card-header"><i class="bi bi-pen text-primary"></i><h2>Firma digital</h2></div>
+        <div class="card-body small">
+          <p>Al guardar se generan los PDF de la <b>atención</b> y de la <b>receta</b>. Luego debe firmarlos con Firma Perú y su DNIe.</p>
+          <p class="mb-3">{% if config.VALIDAR_DNI_MEDICO %}El sistema verificará que el DNI del certificado sea <b>{{ usuario.dni }}</b>.{% else %}El sistema verificará la firma digital y que el documento no se modifique.{% endif %}</p>
+          <button class="btn btn-primary btn-lg w-100"><i class="bi bi-file-earmark-pdf me-2"></i>Guardar y generar PDF</button>
+          <a class="btn btn-light w-100 mt-2" href="{{ url_for('medico') }}">Cancelar</a>
+        </div>
+        <div class="card-header border-top"><i class="bi bi-clock-history text-primary"></i><h2>Atenciones anteriores</h2></div>
+        <ul class="list-group list-group-flush">
+          {% for a in historial %}<li class="list-group-item small"><b>{{ a.creado_en|fecha('%d/%m/%Y') }}</b> · {{ a.cita.especialidad.nombre }}<br>
+            <span class="text-muted">{{ a.cie10_codigo }} – {{ a.cie10.descripcion }}</span> {{ estado(a.estado) }}</li>
+          {% else %}<li class="list-group-item small text-muted">Primera atención del paciente.</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block titulo %}Programar cita{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><div class="migas"><a href="{{ url_for('admision') }}">Cita médica</a> / Programar</div><h1>Programar cita</h1>
+  <p>Busque al paciente por DNI: si no está registrado, sus nombres se completan con RENIEC y se registra al programar la cita.</p></div></div>
+{% if interconsulta %}
+<div class="alert alert-info"><i class="bi bi-arrow-left-right"></i><div><b>Interconsulta</b> solicitada desde la atención {{ interconsulta.atencion_id }} hacia
+  <b>{{ interconsulta.especialidad_destino.nombre }}</b>{{ (': ' ~ interconsulta.motivo) if interconsulta.motivo }}.</div></div>
+{% endif %}
+<form method="post" id="form-cita" data-espera="Programando…">
+  {{ csrf() }}
+  {% if interconsulta %}<input type="hidden" name="interconsulta_id" value="{{ interconsulta.id }}">{% endif %}
+  <div class="row g-4">
+    <div class="col-xl-8">
+      <div class="card mb-4"><div class="card-header"><span class="chip">1</span><h2>Paciente</h2></div><div class="card-body">
+        <label class="form-label" for="dni">DNI del paciente</label>
+        <div class="input-group input-group-lg" style="max-width:420px">
+          <span class="input-group-text"><i class="bi bi-person-vcard"></i></span>
+          <input class="form-control" id="dni" name="dni" inputmode="numeric" maxlength="8" value="{{ f.get('dni') or dni_inicial }}" placeholder="Escriba los 8 dígitos" autocomplete="off" required {{ 'readonly' if interconsulta }}>
+          <button class="btn btn-primary" type="button" id="btn-dni"><i class="bi bi-search"></i></button>
+        </div>
+        <div class="form-text">Se busca primero en los pacientes del hospital y, si no está, en RENIEC.</div>
+        <div id="ficha" class="mt-3"></div>
+        <div id="datos-manual" class="mt-3 d-none">
+          <div class="alert alert-warning small mb-3"><i class="bi bi-pencil-square"></i><div>El servicio de DNI no devolvió datos. Escriba los nombres y apellidos
+            <b>tal como figuran en el DNI</b> que presenta el paciente.</div></div>
+          <div class="row g-3">
+            <div class="col-sm-6"><label class="form-label" for="nombres">Nombres</label><input class="form-control" id="nombres" name="nombres" value="{{ f.get('nombres','') }}"></div>
+            <div class="col-sm-6"><label class="form-label" for="apellidos">Apellidos</label><input class="form-control" id="apellidos" name="apellidos" value="{{ f.get('apellidos','') }}"></div>
+          </div>
+        </div>
+        <div id="datos-nuevo" class="mt-3 d-none">
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="tiene_sis" name="tiene_sis" value="1" {{ 'checked' if f.get('tiene_sis') }}>
+            <label class="form-check-label fw-semibold" for="tiene_sis">Afiliado al SIS</label></div>
+        </div>
+      </div></div>
+
+      <div class="card mb-4"><div class="card-header"><span class="chip">2</span><h2>Especialidad y médico</h2></div><div class="card-body">
+        <div class="tipo-cuenta mb-3">
+          {% for e in especialidades %}
+          <div><input type="radio" name="especialidad_id" id="esp-{{ e.id }}" value="{{ e.id }}" {{ 'checked' if sel_esp == e.id }}>
+            <label for="esp-{{ e.id }}"><i class="bi {{ e.icono }}"></i><span>{{ e.nombre }}</span></label></div>
+          {% endfor %}
+        </div>
+        <label class="form-label" for="medico_id">Médico</label>
+        <select class="form-select" id="medico_id" name="medico_id" required style="max-width:460px">
+          <option value="">Seleccione la especialidad…</option>
+          {% for m in medicos %}<option value="{{ m.id }}" data-esp="{{ m.especialidad_id }}" {{ 'selected' if f.get('medico_id')|int == m.id }}>{{ m.nombre }} · {{ m.especialidad.nombre }}</option>{% endfor %}
+        </select>
+      </div></div>
+
+      <div class="card"><div class="card-header"><span class="chip">3</span><h2>Fecha y horario</h2><span class="acc small text-muted"><i class="bi bi-info-circle"></i> Los horarios ocupados aparecen tachados</span></div><div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-sm-5"><label class="form-label" for="fecha">Fecha</label><input type="date" class="form-control" id="fecha" name="fecha" value="{{ f.get('fecha') or hoy.isoformat() }}" min="{{ hoy.isoformat() }}" required></div>
+          <div class="col-sm-7"><label class="form-label" for="observacion">Observación (opcional)</label><input class="form-control" id="observacion" name="observacion" maxlength="200" value="{{ f.get('observacion','') }}" placeholder="Ej.: control de resultados"></div>
+        </div>
+        <label class="form-label">Horario</label>
+        <div class="horarios" id="horarios">
+          {% for h in horarios %}<div><input type="radio" name="hora" id="h-{{ loop.index }}" value="{{ h }}" {{ 'checked' if f.get('hora') == h }}><label for="h-{{ loop.index }}">{{ h }}</label></div>{% endfor %}
+        </div>
+      </div></div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="card" style="position:sticky;top:84px">
+        <div class="card-header"><i class="bi bi-receipt text-primary"></i><h2>Resumen</h2></div>
+        <div class="card-body">
+          <dl class="mb-3 small">
+            <dt class="text-muted fw-semibold">Paciente</dt><dd id="r-paciente" class="fs-6 fw-semibold">—</dd>
+            <dt class="text-muted fw-semibold">Especialidad y médico</dt><dd id="r-medico" class="fs-6 fw-semibold">—</dd>
+            <dt class="text-muted fw-semibold">Fecha y hora</dt><dd id="r-fecha" class="fs-6 fw-semibold">—</dd>
+          </dl>
+          <button class="btn btn-primary btn-lg w-100" type="submit"><i class="bi bi-calendar2-check me-2"></i>Programar cita</button>
+          <a class="btn btn-light w-100 mt-2" href="{{ url_for('admision') }}">Cancelar</a>
+          <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-bell"></i><div>Al programar, el médico recibe una <b>notificación en tiempo real</b> en su campana.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const dni = $("dni"), ficha = $("ficha"), nuevo = $("datos-nuevo"), manual = $("datos-manual");
+  const nom = $("nombres"), ape = $("apellidos"), medico = $("medico_id"), fecha = $("fecha");
+  let ultimo = "", paciente = "—";
+  const opciones = Array.from(medico.options).slice(1);
+
+  function resumen() {
+    $("r-paciente").textContent = paciente;
+    const m = medico.selectedOptions[0];
+    $("r-medico").textContent = medico.value ? m.textContent : "—";
+    const h = document.querySelector("input[name=hora]:checked");
+    const d = fecha.value ? new Date(fecha.value + "T00:00:00").toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" }) : "";
+    $("r-fecha").textContent = d && h ? `${d} · ${h.value}` : (d || "—");
+  }
+  function modoManual(activo) {
+    manual.classList.toggle("d-none", !activo);
+    nom.required = ape.required = activo;
+    if (activo) { nuevo.classList.remove("d-none"); nom.focus(); paciente = "Nuevo paciente (datos escritos del DNI)"; resumen(); }
+  }
+  async function buscar() {
+    const v = dni.value.trim();
+    if (!/^\d{8}$/.test(v)) return;
+    if (v === ultimo) return;
+    ultimo = v;
+    modoManual(false); nuevo.classList.add("d-none");
+    ficha.innerHTML = '<div class="ficha-dni"><span class="spinner-border spinner-border-sm"></span> Consultando DNI ' + v + '…</div>';
+    const r = await HRL.consultarDNI(`/api/dni/${v}`);
+    if (dni.value.trim() !== v) return;
+    if (r.ok && r.fuente === "LOCAL") {
+      paciente = r.nombre_completo;
+      ficha.innerHTML = `<div class="ficha-dni ok"><span class="avatar">${HRL.iniciales(r.nombre_completo)}</span><div class="flex-grow-1">
+        <div class="d-flex gap-2 align-items-center flex-wrap"><b class="fs-6">${HRL.esc(r.nombre_completo)}</b>${HRL.etiquetaFuente("LOCAL")}</div>
+        <small class="text-muted">DNI ${v}${r.edad != null ? " · " + r.edad + " años" : ""} · ${r.tiene_sis ? '<span class="chip"><i class="bi bi-shield-plus"></i>SIS</span>' : "Sin SIS"}
+        ${r.ultima_cita ? " · Última cita: " + HRL.esc(r.ultima_cita) : ""}</small></div></div>`;
+    } else if (r.ok) {
+      nuevo.classList.remove("d-none");
+      paciente = `${r.nombre_completo} (nuevo)`;
+      ficha.innerHTML = `<div class="ficha-dni nuevo"><span class="avatar">${HRL.iniciales(r.nombre_completo)}</span><div class="flex-grow-1">
+        <div class="d-flex gap-2 align-items-center flex-wrap"><b class="fs-6">${HRL.esc(r.nombre_completo)}</b>${HRL.etiquetaFuente(r.fuente, r.proveedor)}</div>
+        <small class="text-muted">DNI ${v}${HRL.datosExtra(r)} · Nuevo paciente: se registrará con estos datos al programar la cita.</small></div></div>`;
+    } else {
+      paciente = "—";
+      ficha.innerHTML = `<div class="ficha-dni error"><i class="bi bi-exclamation-circle fs-3 text-danger"></i><div class="flex-grow-1"><b>DNI ${v}</b><br>
+        <small class="text-muted">${HRL.esc(r.mensaje || "Sin datos.")}</small></div>
+        <button type="button" class="btn btn-light btn-sm text-nowrap" id="btn-manual"><i class="bi bi-pencil me-1"></i>Escribir datos del DNI</button></div>`;
+      $("btn-manual").addEventListener("click", () => modoManual(true));
+    }
+    resumen();
+  }
+  dni.addEventListener("input", () => { dni.value = dni.value.replace(/\D/g, "").slice(0, 8); if (dni.value.length === 8) buscar(); else { ficha.innerHTML = ""; ultimo = ""; modoManual(false); nuevo.classList.add("d-none"); } });
+  $("btn-dni").addEventListener("click", () => { ultimo = ""; buscar(); });
+
+  function filtrarMedicos() {
+    const esp = document.querySelector("input[name=especialidad_id]:checked");
+    const visibles = opciones.filter((o) => !esp || o.dataset.esp === esp.value);
+    opciones.forEach((o) => { o.hidden = !visibles.includes(o); });
+    if (medico.value && medico.selectedOptions[0].hidden) medico.value = "";
+    if (!medico.value && visibles.length === 1) medico.value = visibles[0].value;
+    medico.options[0].textContent = esp ? "Seleccione el médico…" : "Seleccione la especialidad…";
+    horarios();
+  }
+  async function horarios() {
+    resumen();
+    const radios = document.querySelectorAll("input[name=hora]");
+    radios.forEach((r) => { r.disabled = false; });
+    if (!medico.value || !fecha.value) return;
+    try {
+      const r = await fetch(`/admision/horarios?medico_id=${medico.value}&fecha=${fecha.value}`, { credentials: "same-origin" });
+      const d = await r.json();
+      radios.forEach((x) => { if (d.ocupados.includes(x.value) || d.pasados.includes(x.value)) { x.disabled = true; if (x.checked) x.checked = false; } });
+    } catch (e) { /* sin conexión */ }
+    resumen();
+  }
+  document.querySelectorAll("input[name=especialidad_id]").forEach((r) => r.addEventListener("change", filtrarMedicos));
+  medico.addEventListener("change", () => {
+    const o = medico.selectedOptions[0];
+    if (o && o.dataset.esp) { const r = document.getElementById("esp-" + o.dataset.esp); if (r) r.checked = true; }
+    horarios();
+  });
+  fecha.addEventListener("change", horarios);
+  document.querySelectorAll("input[name=hora]").forEach((r) => r.addEventListener("change", resumen));
+  $("form-cita").addEventListener("submit", (e) => {
+    if (!document.querySelector("input[name=hora]:checked")) { e.preventDefault(); alert("Seleccione un horario."); }
+  });
+  filtrarMedicos();
+  if (dni.value.length === 8) buscar();
+})();
+</script>
+{% endblock %}

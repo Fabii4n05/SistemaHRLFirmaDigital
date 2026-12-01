@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado, persona, vacio, kpi as tarjeta %}
+{% block titulo %}Mi agenda{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><div class="migas">Procesos 2 y 3 · Especialidades y diagnóstico</div><h1>Agenda de {{ usuario.nombre }}</h1>
+    <p>{{ usuario.especialidad.nombre if usuario.especialidad }} · DNI registrado para la firma digital: <b>{{ usuario.dni or 'sin DNI' }}</b></p></div>
+  <form class="d-flex gap-2 align-items-center" method="get">
+    <input type="date" class="form-control" name="fecha" value="{{ dia.isoformat() }}" onchange="this.form.submit()" style="width:170px">
+    {% if dia != hoy %}<a class="btn btn-light" href="{{ url_for('medico') }}">Hoy</a>{% endif %}
+  </form>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.citas, "Citas del día", "bi-calendar-check", "tono-azul") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.por_atender, "Por atender", "bi-hourglass-split", "tono-ambar") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.pendientes, "Documentos por firmar", "bi-pen", "tono-rojo" if kpi.pendientes else "tono-verde") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.firmados_mes, "Firmados este mes", "bi-patch-check", "tono-teal") }}</div>
+</div>
+
+{% if pendientes %}
+<div class="card mb-4" style="border-color:#F5D58A">
+  <div class="card-header" style="background:#FFFBF0"><i class="bi bi-pen text-warning"></i><h2>Documentos pendientes de firma con DNIe</h2><span class="chip ms-1">{{ pendientes|length }}</span></div>
+  <div class="table-responsive"><table class="table table-hover"><tbody>
+    {% for d in pendientes %}
+    <tr><td><span class="codigo">{{ d.codigo }}</span></td><td>{{ d.nombre_tipo }}</td><td>{{ d.atencion.paciente.nombres }} {{ d.atencion.paciente.apellidos }}</td>
+      <td class="text-muted small">{{ d.creado_en|hace }}</td>
+      <td class="text-end"><a class="btn btn-primary btn-sm" href="{{ url_for('atencion', aid=d.atencion_id) }}"><i class="bi bi-pen me-1"></i>Firmar</a></td></tr>
+    {% endfor %}</tbody></table></div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-clipboard2-pulse text-primary"></i><h2>Agenda del {{ dia|fecha_larga }}</h2></div>
+      <div class="table-responsive"><table class="table table-hover">
+        <thead><tr><th>Hora</th><th>Paciente</th><th>Seguro</th><th>Origen</th><th>Estado</th><th></th></tr></thead><tbody>
+        {% for c in citas %}
+        <tr class="{{ 'fila-resaltada' if c.id == resaltar }}" id="cita-{{ c.id }}">
+          <td class="fw-bold text-primary">{{ c.hora }}</td>
+          <td>{{ persona(c.paciente.nombres ~ ' ' ~ c.paciente.apellidos, 'DNI ' ~ c.paciente.dni ~ ((' · ' ~ c.paciente.edad ~ ' años') if c.paciente.edad is not none else '')) }}
+            {% if c.observacion %}<small class="text-muted d-block mt-1"><i class="bi bi-chat-left-text"></i> {{ c.observacion }}</small>{% endif %}</td>
+          <td>{% if c.paciente.tiene_sis %}<span class="chip"><i class="bi bi-shield-plus"></i>SIS</span>{% else %}<span class="text-muted small">Sin SIS</span>{% endif %}</td>
+          <td>{{ 'Interconsulta' if c.origen == 'INTERCONSULTA' else 'Admisión' }} {% if c.id in nuevas %}<span class="chip chip-nueva ms-1">Nueva</span>{% endif %}</td>
+          <td>{{ estado(c.estado) }}</td>
+          <td class="text-end">{% if c.estado == 'PROGRAMADA' %}<a class="btn btn-primary btn-sm" href="{{ url_for('atender', cid=c.id) }}"><i class="bi bi-play-fill me-1"></i>Atender</a>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="6">{{ vacio("bi-calendar-x", "No tiene citas para este día.") }}</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card mb-4"><div class="card-header"><i class="bi bi-calendar-week text-primary"></i><h2>Próximas citas</h2></div>
+      <ul class="list-group list-group-flush">
+        {% for c in proximas %}<li class="list-group-item d-flex justify-content-between align-items-center"><div><b class="d-block small">{{ c.paciente.nombres }} {{ c.paciente.apellidos }}</b>
+          <small class="text-muted">{{ c.fecha|dia_corto }} · {{ c.hora }}</small></div>{% if c.id in nuevas %}<span class="chip chip-nueva">Nueva</span>{% endif %}</li>
+        {% else %}<li class="list-group-item">{{ vacio("bi-calendar", "Sin citas próximas.") }}</li>{% endfor %}
+      </ul></div>
+    <div class="card"><div class="card-header"><i class="bi bi-clock-history text-primary"></i><h2>Últimas atenciones</h2></div>
+      <ul class="list-group list-group-flush">
+        {% for a in atenciones %}<li class="list-group-item d-flex justify-content-between align-items-center gap-2"><div><b class="d-block small">{{ a.paciente.nombres }} {{ a.paciente.apellidos }}</b>
+          <small class="text-muted">{{ a.cie10_codigo }} · {{ a.creado_en|hace }}</small></div><div class="text-end">{{ estado(a.estado) }}<br>
+          <a class="small" href="{{ url_for('atencion', aid=a.id) }}">Ver</a></div></li>
+        {% else %}<li class="list-group-item">{{ vacio("bi-journal", "Aún no hay atenciones.") }}</li>{% endfor %}
+      </ul></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}{% if resaltar %}<script>document.getElementById("cita-{{ resaltar }}")?.scrollIntoView({behavior: "smooth", block: "center"});</script>{% endif %}{% endblock %}

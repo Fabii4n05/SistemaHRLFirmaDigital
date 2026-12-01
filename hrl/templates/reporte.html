@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_macros.html" import kpi as tarjeta, vacio %}
+{% block titulo %}Reporte y estadísticas{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><div class="migas">Gestión DITI · Parte 2 del Entregable 2</div><h1>Reporte de firma digital y estadísticas</h1>
+    <p>Del {{ desde|fecha('%d/%m/%Y') }} al {{ hasta|fecha('%d/%m/%Y') }}{% if esp_id %} · {{ (especialidades|selectattr('id','equalto',esp_id)|first).nombre }}{% endif %}.
+      Indicador principal: porcentaje de documentos clínicos firmados con DNIe.</p></div>
+  <div class="d-flex gap-2 no-imprimir">
+    <a class="btn btn-light" href="{{ url_for('reporte_csv', desde=desde.isoformat(), hasta=hasta.isoformat(), especialidad=esp_id or '') }}"><i class="bi bi-filetype-csv me-1"></i>Exportar CSV</a>
+    <button class="btn btn-light" onclick="window.print()"><i class="bi bi-printer me-1"></i>Imprimir</button>
+  </div>
+</div>
+
+<form class="card mb-4 no-imprimir" method="get"><div class="card-body py-3 d-flex flex-wrap gap-2 align-items-end">
+  <div class="btn-group">
+    {% for n in (7, 30, 90) %}<a class="btn btn-sm {{ 'btn-primary' if dias == n or (not dias and n == 30 and not request.args.get('desde')) else 'btn-light' }}"
+      href="{{ url_for('reporte', dias=n, especialidad=esp_id or '') }}">Últimos {{ n }} días</a>{% endfor %}
+  </div>
+  <div><label class="form-label small mb-1">Desde</label><input type="date" class="form-control form-control-sm" name="desde" value="{{ desde.isoformat() }}"></div>
+  <div><label class="form-label small mb-1">Hasta</label><input type="date" class="form-control form-control-sm" name="hasta" value="{{ hasta.isoformat() }}" max="{{ hoy.isoformat() }}"></div>
+  <div><label class="form-label small mb-1">Especialidad</label><select class="form-select form-select-sm" name="especialidad">
+    <option value="">Todas</option>{% for e in especialidades %}<option value="{{ e.id }}" {{ 'selected' if esp_id == e.id }}>{{ e.nombre }}</option>{% endfor %}</select></div>
+  <button class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1"></i>Aplicar</button>
+</div></form>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-4">
+    <div class="kpi" style="border-color:#B9D3F2;background:linear-gradient(180deg,#F5F9FF,#fff)"><div class="ic tono-azul"><i class="bi bi-patch-check"></i></div>
+      <div class="flex-grow-1"><div class="v">{{ kpi.pct_firmados if kpi.pct_firmados is not none else '—' }}{{ ' %' if kpi.pct_firmados is not none }}</div>
+        <div class="t">Documentos firmados ({{ kpi.firmados }} de {{ kpi.documentos }})</div>
+        <div class="progreso mt-2"><span style="width:{{ kpi.pct_firmados or 0 }}%"></span></div></div></div></div>
+  <div class="col-sm-6 col-xl-4">{{ tarjeta(kpi.citas, "Citas programadas", "bi-calendar-check", "tono-teal", kpi.pct_atendidas ~ " % atendidas") }}</div>
+  <div class="col-sm-6 col-xl-4">{{ tarjeta(kpi.atenciones, "Atenciones registradas", "bi-clipboard2-pulse", "tono-violeta", kpi.pacientes_nuevos ~ " pacientes nuevos") }}</div>
+  <div class="col-sm-6 col-xl-4">{{ tarjeta((kpi.horas_firma ~ ' h') if kpi.horas_firma is not none else '—', "Tiempo medio hasta la firma", "bi-stopwatch", "tono-ambar", "desde que se genera el PDF") }}</div>
+  <div class="col-sm-6 col-xl-4">{{ tarjeta(kpi.dispensadas, "Recetas dispensadas", "bi-bag-check", "tono-verde", "de " ~ kpi.recetas ~ " recetas emitidas") }}</div>
+  <div class="col-sm-6 col-xl-4">{{ tarjeta(kpi.rechazos, "Intentos de firma rechazados", "bi-shield-x", "tono-rojo", "de " ~ kpi.intentos ~ " validaciones") }}</div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-8"><div class="card h-100">
+    <div class="card-header"><i class="bi bi-graph-up text-primary"></i><h2>Actividad diaria</h2>
+      {% if (graficos.diario.citas|sum) + (graficos.diario.atenciones|sum) + (graficos.diario.firmas|sum) %}<div class="acc leyenda-mini"><span><i style="background:#257de0"></i>Citas (barras)</span><span><i style="background:#f47230"></i>Atenciones</span><span><i style="background:#00b894"></i>Documentos firmados</span></div>{% endif %}</div>
+    <div class="card-body">{% if (graficos.diario.citas|sum) + (graficos.diario.atenciones|sum) + (graficos.diario.firmas|sum) %}<div class="grafico alto"><canvas id="g-diario" aria-label="Citas, atenciones y documentos firmados por día" role="img"></canvas></div>
+      <details class="mt-2 no-imprimir"><summary class="small text-muted">Ver datos en tabla</summary>
+        <div class="table-responsive mt-2" style="max-height:240px"><table class="table table-sm"><thead><tr><th>Fecha</th><th>Citas</th><th>Atenciones</th><th>Firmados</th></tr></thead><tbody>
+        {% for e in graficos.diario.etiquetas %}<tr><td>{{ e }}</td><td>{{ graficos.diario.citas[loop.index0] }}</td><td>{{ graficos.diario.atenciones[loop.index0] }}</td><td>{{ graficos.diario.firmas[loop.index0] }}</td></tr>{% endfor %}
+        </tbody></table></div></details>{% else %}{{ vacio("bi-graph-up", "Aún no hay citas ni atenciones en el periodo. Las estadísticas se llenan con la atención real.") }}{% endif %}</div></div></div>
+  <div class="col-xl-4"><div class="card h-100">
+    <div class="card-header"><i class="bi bi-pen text-primary"></i><h2>Firma por especialidad</h2></div>
+    <div class="card-body">{% if (graficos.especialidad.firmados|sum) + (graficos.especialidad.pendientes|sum) %}<div class="leyenda-mini mb-2"><span><i style="background:#257de0"></i>Firmados</span><span><i style="background:#f47230"></i>Pendientes de firma</span></div>
+      <div class="grafico alto"><canvas id="g-especialidad" aria-label="Documentos firmados y pendientes por especialidad" role="img"></canvas></div>{% else %}{{ vacio("bi-pen", "Sin documentos generados en el periodo.") }}{% endif %}</div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><i class="bi bi-clipboard2-data text-primary"></i><h2>Diagnósticos más frecuentes (CIE-10)</h2></div>
+    <div class="card-body">{% if graficos.cie10.valores %}<div class="grafico"><canvas id="g-cie10" role="img" aria-label="Diagnósticos más frecuentes"></canvas></div>{% else %}{{ vacio("bi-bar-chart", "Sin atenciones en el periodo.") }}{% endif %}</div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><i class="bi bi-person-badge text-primary"></i><h2>Atenciones por médico</h2></div>
+    <div class="card-body">{% if graficos.medicos.valores %}<div class="grafico"><canvas id="g-medicos" role="img" aria-label="Atenciones por médico"></canvas></div>{% else %}{{ vacio("bi-bar-chart", "Sin atenciones en el periodo.") }}{% endif %}</div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header"><i class="bi bi-shield-x text-primary"></i><h2>Motivos de rechazo de la firma</h2></div>
+    <div class="card-body">{% if graficos.motivos.valores %}<div class="grafico"><canvas id="g-motivos" role="img" aria-label="Motivos de rechazo"></canvas></div>{% else %}{{ vacio("bi-shield-check", "No hubo rechazos en el periodo.") }}{% endif %}</div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header"><i class="bi bi-capsule text-primary"></i><h2>Estado de las recetas</h2></div>
+    <div class="card-body">{% if graficos.recetas.valores|sum %}<div class="grafico"><canvas id="g-recetas" role="img" aria-label="Estado de las recetas"></canvas></div>{% else %}{{ vacio("bi-capsule", "Sin recetas en el periodo.") }}{% endif %}</div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header"><i class="bi bi-calendar3 text-primary"></i><h2>Estado de las citas</h2></div>
+    <div class="card-body">{% if graficos.citas_estado.valores|sum %}<div class="grafico"><canvas id="g-citas" role="img" aria-label="Estado de las citas"></canvas></div>{% else %}{{ vacio("bi-calendar3", "Sin citas en el periodo.") }}{% endif %}</div></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-table text-primary"></i><h2>Indicador por especialidad</h2>
+    <span class="acc small text-muted">{{ kpi.servicios_100 }} de {{ kpi.servicios_con_docs }} especialidades con 100 % de firma
+      {% if kpi.pct_reniec is not none %}· {{ kpi.pct_reniec }} % de pacientes nuevos identificados por DNI{% endif %}</span></div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Especialidad</th><th class="text-end">Citas</th><th class="text-end">Atenciones</th><th class="text-end">Documentos</th><th class="text-end">Firmados</th><th class="text-end">Pendientes</th><th style="min-width:200px">Avance de firma</th></tr></thead><tbody>
+    {% for f in filas %}
+    <tr><td><i class="bi {{ f.icono }} text-primary me-2"></i><b>{{ f.especialidad }}</b></td><td class="text-end">{{ f.citas }}</td><td class="text-end">{{ f.atenciones }}</td>
+      <td class="text-end">{{ f.total }}</td><td class="text-end">{{ f.firmados }}</td><td class="text-end">{{ f.pendientes }}</td>
+      <td>{% if f.pct is not none %}<div class="d-flex gap-2 align-items-center"><div class="progreso flex-grow-1"><span style="width:{{ f.pct }}%"></span></div><b class="small">{{ f.pct }} %</b></div>
+        {% else %}<span class="text-muted small">sin documentos</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
+  const G = {{ graficos|tojson }};
+  const C1 = "#257de0", C2 = "#f47230", C3 = "#00b894", TXT = "#64748B", GRID = "#EEF2F7";
+  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = TXT;
+  Chart.defaults.plugins.legend.display = false;
+  Chart.defaults.plugins.tooltip.backgroundColor = "#0B2E59";
+  Chart.defaults.plugins.tooltip.padding = 10;
+  Chart.defaults.plugins.tooltip.cornerRadius = 8;
+  Chart.defaults.plugins.tooltip.boxPadding = 4;
+  Chart.defaults.maintainAspectRatio = false;
+  Chart.defaults.layout.padding = { left: 4, right: 8 };
+  const ejeY = { beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } };
+  const ejeX = { grid: { display: false }, border: { color: "#D5DEEA" } };
+  const corto = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+
+  if (document.getElementById("g-diario")) new Chart(document.getElementById("g-diario"), {
+    type: "line",
+    data: { labels: G.diario.etiquetas, datasets: [
+      { type: "bar", label: "Citas", data: G.diario.citas, backgroundColor: C1, borderRadius: 4, borderSkipped: false, maxBarThickness: 14, order: 3 },
+      { label: "Atenciones", data: G.diario.atenciones, borderColor: C2, backgroundColor: C2, order: 2 },
+      { label: "Documentos firmados", data: G.diario.firmas, borderColor: C3, backgroundColor: C3, order: 1 },
+    ] },
+    options: { interaction: { mode: "index", intersect: false }, elements: { line: { borderWidth: 2, tension: 0.3 }, point: { radius: 0, hoverRadius: 5, hitRadius: 12 } },
+      scales: { y: ejeY, x: { ...ejeX, ticks: { maxTicksLimit: 12, autoSkip: true } } } },
+  });
+
+  if (document.getElementById("g-especialidad")) new Chart(document.getElementById("g-especialidad"), {
+    type: "bar",
+    data: { labels: G.especialidad.etiquetas, datasets: [
+      { label: "Firmados", data: G.especialidad.firmados, backgroundColor: C1, borderColor: "#fff", borderWidth: { right: 2 }, borderSkipped: false, borderRadius: 4, maxBarThickness: 26 },
+      { label: "Pendientes", data: G.especialidad.pendientes, backgroundColor: C2, borderColor: "#fff", borderWidth: { left: 2 }, borderSkipped: false, borderRadius: 4, maxBarThickness: 26 },
+    ] },
+    options: { indexAxis: "y", scales: { x: { ...ejeY, stacked: true }, y: { ...ejeX, stacked: true } },
+      plugins: { tooltip: { callbacks: { footer: (it) => { const i = it[0].dataIndex, t = G.especialidad.firmados[i] + G.especialidad.pendientes[i];
+        return t ? `Avance: ${(100 * G.especialidad.firmados[i] / t).toFixed(1)} %` : ""; } } } } },
+  });
+
+  function barras(id, etiquetas, valores, nombre, largo) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    new Chart(el, {
+      type: "bar",
+      data: { labels: etiquetas, datasets: [{ label: nombre, data: valores, backgroundColor: C1, borderRadius: 4, borderSkipped: false, maxBarThickness: 20 }] },
+      options: { indexAxis: "y", scales: { x: ejeY, y: { ...ejeX, ticks: { callback: function (v) { return corto(this.getLabelForValue(v), largo || 28); } } } },
+        plugins: { tooltip: { callbacks: { title: (it) => etiquetas[it[0].dataIndex] } } } },
+    });
+  }
+  barras("g-cie10", G.cie10.etiquetas, G.cie10.valores, "Atenciones", 34);
+  barras("g-medicos", G.medicos.etiquetas, G.medicos.valores, "Atenciones", 28);
+  barras("g-motivos", G.motivos.etiquetas, G.motivos.valores, "Rechazos", 26);
+  barras("g-recetas", G.recetas.etiquetas, G.recetas.valores, "Recetas", 22);
+  barras("g-citas", G.citas_estado.etiquetas, G.citas_estado.valores, "Citas", 22);
+});
+</script>
+{% endblock %}

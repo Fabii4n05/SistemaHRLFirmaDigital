@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado, persona, vacio, kpi as tarjeta %}
+{% block titulo %}Cita médica{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><div class="migas">Proceso 1 · Cita médica</div><h1>Admisión y citas</h1>
+    <p>Identifique al paciente por su DNI (RENIEC), verifique su seguro y prográmele una cita. El médico recibe el aviso al instante.</p></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-light" href="{{ url_for('pacientes') }}"><i class="bi bi-search me-1"></i>Buscar paciente</a>
+    <a class="btn btn-primary" href="{{ url_for('cita_nueva') }}"><i class="bi bi-calendar2-plus me-1"></i>Programar cita</a>
+  </div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.hoy, "Citas de hoy", "bi-calendar-check", "tono-azul") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.por_atender, "Por atender hoy", "bi-hourglass-split", "tono-ambar") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.atendidas, "Atendidas hoy", "bi-check2-circle", "tono-verde") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.proximas, "Próximas citas programadas", "bi-calendar-week", "tono-teal", kpi.pacientes ~ " pacientes registrados") }}</div>
+</div>
+
+{% if interconsultas %}
+<div class="card mb-4" id="interconsultas">
+  <div class="card-header"><i class="bi bi-arrow-left-right text-warning"></i><h2>Interconsultas por programar</h2><span class="chip ms-1">{{ interconsultas|length }}</span></div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Paciente</th><th>Especialidad destino</th><th>Motivo</th><th>Solicitada</th><th></th></tr></thead><tbody>
+    {% for ic in interconsultas %}
+    <tr><td>{{ persona(ic.paciente.nombres ~ ' ' ~ ic.paciente.apellidos, 'DNI ' ~ ic.paciente.dni) }}</td><td>{{ ic.especialidad_destino.nombre }}</td>
+      <td>{{ ic.motivo or '—' }}</td><td>{{ ic.creado_en|hace }}</td>
+      <td class="text-end"><a class="btn btn-primary btn-sm" href="{{ url_for('cita_nueva', interconsulta_id=ic.id) }}">Programar</a></td></tr>
+    {% endfor %}</tbody></table></div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header flex-wrap">
+    <i class="bi bi-calendar3 text-primary"></i><h2>Citas del {{ dia|fecha_larga }}</h2>
+    <form class="acc d-flex gap-2 align-items-center" method="get">
+      <a class="btn btn-light btn-sm" href="{{ url_for('admision', fecha=(dia - timedelta(days=1)).isoformat(), especialidad=esp_id or '') }}" title="Día anterior"><i class="bi bi-chevron-left"></i></a>
+      <input type="date" class="form-control form-control-sm" name="fecha" value="{{ dia.isoformat() }}" onchange="this.form.submit()" style="width:150px">
+      <a class="btn btn-light btn-sm" href="{{ url_for('admision', fecha=(dia + timedelta(days=1)).isoformat(), especialidad=esp_id or '') }}" title="Día siguiente"><i class="bi bi-chevron-right"></i></a>
+      <select class="form-select form-select-sm" name="especialidad" onchange="this.form.submit()" style="width:190px">
+        <option value="">Todas las especialidades</option>
+        {% for e in especialidades %}<option value="{{ e.id }}" {{ 'selected' if esp_id == e.id }}>{{ e.nombre }}</option>{% endfor %}
+      </select>
+      {% if dia != hoy %}<a class="btn btn-light btn-sm" href="{{ url_for('admision') }}">Hoy</a>{% endif %}
+    </form>
+  </div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Hora</th><th>Paciente</th><th>Seguro</th><th>Especialidad y médico</th><th>Origen</th><th>Estado</th><th></th></tr></thead><tbody>
+    {% for c in citas %}
+    <tr><td class="fw-bold text-primary">{{ c.hora }}</td>
+      <td>{{ persona(c.paciente.nombres ~ ' ' ~ c.paciente.apellidos, 'DNI ' ~ c.paciente.dni ~ ((' · ' ~ c.paciente.edad ~ ' años') if c.paciente.edad is not none else '')) }}</td>
+      <td>{% if c.paciente.tiene_sis %}<span class="chip"><i class="bi bi-shield-plus"></i>SIS</span>{% else %}<span class="text-muted small">Sin SIS</span>{% endif %}</td>
+      <td><b class="d-block">{{ c.especialidad.nombre }}</b><small class="text-muted">{{ c.medico.nombre }}</small></td>
+      <td>{{ 'Interconsulta' if c.origen == 'INTERCONSULTA' else 'Admisión' }}</td>
+      <td>{{ estado(c.estado) }}</td>
+      <td class="text-end">{% if c.estado == 'PROGRAMADA' %}
+        <form method="post" action="{{ url_for('cita_cancelar', cid=c.id) }}" data-confirmar="¿Cancelar la cita de {{ c.paciente.nombres }} a las {{ c.hora }}? Se avisará al médico.">{{ csrf() }}
+          <button class="btn btn-light btn-sm text-danger"><i class="bi bi-x-circle me-1"></i>Cancelar</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7">{{ vacio("bi-calendar-x", "No hay citas para este día.") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}

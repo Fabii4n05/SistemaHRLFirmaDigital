@@ -1,0 +1,21 @@
+{% extends "acceso_base.html" %}
+{% block titulo %}Solicitud enviada{% endblock %}
+{% block contenido %}
+<div class="text-center">
+  <div class="mx-auto mb-3 tono-verde d-flex align-items-center justify-content-center rounded-circle" style="width:76px;height:76px;font-size:2.2rem"><i class="bi bi-check2-circle"></i></div>
+  <h1>{{ 'Solicitud enviada' if aprobar else 'Cuenta creada' }}</h1>
+  <p class="sub">{{ u.nombre }} · {{ u.nombre_rol }}</p>
+</div>
+<div class="card"><div class="card-body">
+  <dl class="row mb-0 small">
+    <dt class="col-5">Usuario</dt><dd class="col-7"><span class="codigo">{{ u.usuario }}</span></dd>
+    <dt class="col-5">DNI</dt><dd class="col-7">{{ u.dni }}</dd>
+    <dt class="col-5">Estado</dt><dd class="col-7">{{ 'Pendiente de aprobación por la DITI' if aprobar else 'Activa' }}</dd>
+  </dl>
+</div></div>
+{% if aprobar %}
+<div class="alert alert-info mt-3"><i class="bi bi-info-circle-fill"></i><div>La DITI recibió un aviso en tiempo real con su solicitud. Cuando la apruebe,
+  podrá ingresar con su usuario y la clave que eligió.</div></div>
+{% endif %}
+<a href="{{ url_for('login') }}" class="btn btn-primary btn-lg w-100 mt-2">Ir al inicio de sesión</a>
+{% endblock %}

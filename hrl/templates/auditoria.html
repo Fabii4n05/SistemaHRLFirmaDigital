@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado, vacio %}
+{% block titulo %}Auditoría{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><div class="migas">Gestión DITI</div><h1>Registro de auditoría</h1>
+  <p>Quién hizo qué y cuándo (ISO/IEC 27001 – control 8.15). {{ total }} eventos{{ ' con este filtro' if accion or q }}.</p></div></div>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="bi bi-pen text-primary"></i><h2>Últimos intentos de firma</h2></div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Fecha</th><th>Documento</th><th>Usuario</th><th>Archivo</th><th>Resultado</th><th></th></tr></thead><tbody>
+    {% for i in intentos %}<tr><td class="small text-nowrap">{{ i.fecha|fecha }}</td><td><span class="codigo">{{ i.documento.codigo }}</span></td><td>{{ i.usuario.usuario }}</td>
+      <td class="small text-truncate" style="max-width:220px">{{ i.nombre_archivo }}</td><td>{{ estado(i.resultado) }}</td>
+      <td class="text-end"><a class="small" href="{{ url_for('doc_resultado', did=i.documento_id, iid=i.id) }}">detalle</a></td></tr>
+    {% else %}<tr><td colspan="6">{{ vacio("bi-pen", "Sin intentos de firma.") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+
+<div class="card">
+  <div class="card-header flex-wrap"><i class="bi bi-journal-text text-primary"></i><h2>Eventos</h2>
+    <form class="acc d-flex gap-2" method="get">
+      <select class="form-select form-select-sm" name="accion" onchange="this.form.submit()" style="width:230px"><option value="">Todas las acciones</option>
+        {% for a in acciones %}<option value="{{ a }}" {{ 'selected' if accion == a }}>{{ a }}</option>{% endfor %}</select>
+      <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Usuario, detalle o IP" style="width:200px">
+      <button class="btn btn-light btn-sm"><i class="bi bi-search"></i></button>
+    </form></div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead><tbody>
+    {% for r in registros %}
+    {% set tono = 'est-mal' if ('RECHAZ' in r.accion or 'FALLIDO' in r.accion or 'BLOQUE' in r.accion) else ('est-ok' if ('ACEPTADA' in r.accion or 'DISPENSADA' in r.accion or 'APROBADO' in r.accion) else 'est-gris') %}
+    <tr><td class="small text-nowrap">{{ r.fecha|fecha('%d/%m/%Y %H:%M:%S') }}</td><td>{{ r.usuario.usuario if r.usuario else '—' }}</td>
+      <td><span class="est {{ tono }}">{{ r.accion }}</span></td><td class="small">{{ r.detalle }}</td><td class="small text-muted">{{ r.ip }}</td></tr>
+    {% else %}<tr><td colspan="5">{{ vacio("bi-journal", "Sin eventos.") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% if paginas > 1 %}
+  <div class="card-body d-flex justify-content-between align-items-center py-2">
+    <span class="small text-muted">Página {{ pagina }} de {{ paginas }}</span>
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-light {{ 'disabled' if pagina <= 1 }}" href="{{ url_for('auditoria', pagina=pagina-1, accion=accion, q=q) }}"><i class="bi bi-chevron-left"></i></a>
+      <a class="btn btn-light {{ 'disabled' if pagina >= paginas }}" href="{{ url_for('auditoria', pagina=pagina+1, accion=accion, q=q) }}"><i class="bi bi-chevron-right"></i></a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

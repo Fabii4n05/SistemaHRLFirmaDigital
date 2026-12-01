@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macros.html" import persona, vacio %}
+{% block titulo %}Pacientes{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><div class="migas">Proceso 1 · Cita médica</div><h1>Pacientes</h1><p>{{ total }} pacientes registrados. Busque por DNI o apellidos; si el DNI no está registrado, se consulta en RENIEC.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('paciente_nuevo') }}"><i class="bi bi-person-plus me-1"></i>Registrar paciente</a>
+</div>
+<div class="card mb-4"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end" id="form-buscar">
+    <div class="col-md-8 col-lg-6">
+      <label class="form-label" for="q">Buscar por DNI o apellidos</label>
+      <div class="input-group input-group-lg">
+        <span class="input-group-text"><i class="bi bi-person-vcard"></i></span>
+        <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="DNI (8 dígitos) o apellidos" autocomplete="off" autofocus>
+        <button class="btn btn-primary px-4"><i class="bi bi-search me-1"></i>Buscar</button>
+      </div>
+      <div class="form-text">Con 8 dígitos se muestra al instante si el paciente ya está registrado o, si no, sus datos en RENIEC.</div>
+    </div>
+  </form>
+  <div id="vista-dni" class="mt-3"></div>
+
+  {% if reniec %}
+  <div class="mt-3">
+    {% if reniec.ok %}
+    <div class="ficha-dni nuevo">
+      <span class="avatar">{{ reniec.nombre_completo|iniciales }}</span>
+      <div class="flex-grow-1"><div class="d-flex gap-2 align-items-center flex-wrap"><b>{{ reniec.nombre_completo }}</b>
+        <span class="fuente fuente-reniec">RENIEC</span>{% if reniec.proveedor %} <small class="text-muted">vía {{ reniec.proveedor }}</small>{% endif %}</div>
+        <small class="text-muted">DNI {{ q }}{% if reniec.fecha_nacimiento %} · Nació el {{ reniec.fecha_nacimiento[8:10] }}/{{ reniec.fecha_nacimiento[5:7] }}/{{ reniec.fecha_nacimiento[:4] }}{% endif %}{% if reniec.sexo %} · {{ 'Femenino' if reniec.sexo == 'F' else 'Masculino' }}{% endif %} · No está registrado como paciente del hospital.</small></div>
+      <a class="btn btn-primary" href="{{ url_for('paciente_nuevo', dni=q) }}">
+        <i class="bi bi-person-plus me-1"></i>Registrar paciente</a>
+    </div>
+    {% else %}
+    <div class="ficha-dni error"><i class="bi bi-exclamation-circle fs-3 text-danger"></i>
+      <div><b>DNI {{ q }} sin datos</b><br><small class="text-muted">{{ reniec.mensaje }}</small></div>
+      <a class="btn btn-light ms-auto" href="{{ url_for('paciente_nuevo', dni=q) }}">Registrar con datos del DNI físico</a></div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div></div>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-people text-primary"></i><h2>{{ 'Resultados para «' ~ q ~ '»' if q else 'Pacientes registrados' }}</h2><span class="chip ms-1">{{ pacientes|length }}</span></div>
+  <div class="table-responsive"><table class="table table-hover">
+    {% set con_edad = pacientes|selectattr('fecha_nacimiento')|list|length > 0 %}{% set con_sexo = pacientes|selectattr('sexo')|list|length > 0 %}
+    <thead><tr><th>Paciente</th>{% if con_edad %}<th>Edad</th>{% endif %}{% if con_sexo %}<th>Sexo</th>{% endif %}<th>Seguro</th><th>Datos</th><th></th></tr></thead><tbody>
+    {% for p in pacientes %}
+    <tr><td><a class="text-decoration-none text-reset" href="{{ url_for('paciente_detalle', pid=p.id) }}">{{ persona(p.nombres ~ ' ' ~ p.apellidos, 'DNI ' ~ p.dni) }}</a></td>
+      {% if con_edad %}<td>{{ p.edad if p.edad is not none else '—' }}</td>{% endif %}{% if con_sexo %}<td>{{ {'F':'Femenino','M':'Masculino'}.get(p.sexo, '—') }}</td>{% endif %}
+      <td>{% if p.tiene_sis %}<span class="chip"><i class="bi bi-shield-plus"></i>SIS</span>{% else %}<span class="text-muted small">Sin SIS</span>{% endif %}</td>
+      <td><span class="fuente fuente-{{ 'reniec' if p.origen_datos == 'RENIEC' else 'local' }}">{{ 'RENIEC' if p.origen_datos == 'RENIEC' else 'DNI físico' }}</span></td>
+      <td class="text-end text-nowrap"><a class="btn btn-light btn-sm" href="{{ url_for('paciente_detalle', pid=p.id) }}">Ver</a>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('cita_nueva', dni=p.dni) }}"><i class="bi bi-calendar2-plus me-1"></i>Cita</a></td></tr>
+    {% else %}<tr><td colspan="6">{{ vacio("bi-search", "Sin resultados en los pacientes del hospital.") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const q = document.getElementById("q"), vista = document.getElementById("vista-dni");
+  let ultimo = "";
+  q.addEventListener("input", async () => {
+    const v = q.value.trim();
+    if (!/^\d{8}$/.test(v)) { vista.innerHTML = ""; ultimo = ""; return; }
+    if (v === ultimo) return;
+    ultimo = v;
+    vista.innerHTML = '<div class="ficha-dni"><span class="spinner-border spinner-border-sm"></span> Consultando DNI ' + v + '…</div>';
+    const r = await HRL.consultarDNI(`/api/dni/${v}`);
+    if (q.value.trim() !== v) return;
+    if (r.ok && r.fuente === "LOCAL") {
+      vista.innerHTML = `<div class="ficha-dni ok"><span class="avatar">${HRL.iniciales(r.nombre_completo)}</span>
+        <div class="flex-grow-1"><div class="d-flex gap-2 align-items-center flex-wrap"><b>${HRL.esc(r.nombre_completo)}</b>${HRL.etiquetaFuente("LOCAL")}</div>
+        <small class="text-muted">DNI ${v}${r.edad != null ? " · " + r.edad + " años" : ""} · ${r.tiene_sis ? "SIS" : "Sin SIS"}${r.ultima_cita ? " · Última cita: " + HRL.esc(r.ultima_cita) : ""}</small></div>
+        <a class="btn btn-light" href="${r.url}">Ver ficha</a><a class="btn btn-primary" href="/admision/citas/nueva?dni=${v}"><i class="bi bi-calendar2-plus me-1"></i>Programar cita</a></div>`;
+    } else if (r.ok) {
+      vista.innerHTML = `<div class="ficha-dni nuevo"><span class="avatar">${HRL.iniciales(r.nombre_completo)}</span>
+        <div class="flex-grow-1"><div class="d-flex gap-2 align-items-center flex-wrap"><b>${HRL.esc(r.nombre_completo)}</b>${HRL.etiquetaFuente(r.fuente, r.proveedor)}</div>
+        <small class="text-muted">DNI ${v}${HRL.datosExtra(r)} · No está registrado como paciente del hospital.</small></div>
+        <a class="btn btn-primary" href="/admision/pacientes/nuevo?dni=${v}"><i class="bi bi-person-plus me-1"></i>Registrar paciente</a></div>`;
+    } else {
+      vista.innerHTML = `<div class="ficha-dni error"><i class="bi bi-exclamation-circle fs-3 text-danger"></i><div><b>DNI ${v}</b><br>
+        <small class="text-muted">${HRL.esc(r.mensaje || "Sin datos.")}</small></div><a class="btn btn-light ms-auto" href="/admision/pacientes/nuevo?dni=${v}">Registrar con datos del DNI físico</a></div>`;
+    }
+  });
+  if (/^\d{8}$/.test(q.value.trim()) && !document.querySelector(".ficha-dni")) q.dispatchEvent(new Event("input"));
+})();
+</script>
+{% endblock %}

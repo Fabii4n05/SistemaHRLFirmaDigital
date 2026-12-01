@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Integraciones{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><div class="migas">Gestión DITI</div><h1>Integraciones</h1>
+  <p>Estado de los servicios externos: base de datos, notificaciones en tiempo real y consulta de DNI.</p></div></div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header"><i class="bi bi-database text-primary"></i><h2>Base de datos</h2>
+    <span class="acc">{% if es_supabase %}<span class="est est-ok">Supabase</span>{% elif motor == 'postgresql' %}<span class="est est-ok">PostgreSQL</span>{% else %}<span class="est est-av">SQLite local</span>{% endif %}</span></div>
+    <div class="card-body small">{% if motor == 'postgresql' %}Conectada por <span class="codigo">DATABASE_URL</span>. Las tablas tienen RLS activado.
+      {% else %}Archivo local, solo para pruebas en una PC. Para Supabase configure <span class="codigo">DATABASE_URL</span> (README, paso 2).{% endif %}</div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header"><i class="bi bi-broadcast text-primary"></i><h2>Tiempo real</h2>
+    <span class="acc">{% if rt_ok %}<span class="est est-ok">Supabase Realtime</span>{% else %}<span class="est est-av">Consulta cada 15 s</span>{% endif %}</span></div>
+    <div class="card-body small">{% if rt_ok %}Avisos instantáneos por <span class="codigo">{{ supabase_url }}</span>.
+      {% else %}Configure <span class="codigo">SUPABASE_URL</span> y <span class="codigo">SUPABASE_PUBLISHABLE_KEY</span> para avisos instantáneos.{% endif %}</div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header"><i class="bi bi-person-vcard text-primary"></i><h2>API de DNI</h2>
+    <span class="acc">{% if prov.token %}<span class="est est-ok">{{ prov.nombre }}</span>{% else %}<span class="est est-av">Sin configurar</span>{% endif %}</span></div>
+    <div class="card-body small">{% if prov.token %}Consulta cualquier DNI con <b>{{ prov.nombre }}</b> ({{ prov.metodo }} <span class="codigo">{{ prov.url }}{% if prov.token_en == 'query' %}?token=…{% endif %}</span>).
+      {% else %}Sin token no se completa ningún DNI (el sistema no usa datos inventados). Configure <span class="codigo">DNI_API_TOKEN</span> o ejecute <span class="codigo">python configurar_api_dni.py</span>.{% endif %}</div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><i class="bi bi-search text-primary"></i><h2>Probar la consulta de DNI</h2></div><div class="card-body">
+    <form method="post" class="d-flex gap-2 mb-3" data-espera="Consultando…">{{ csrf() }}
+      <input class="form-control" name="dni" maxlength="8" inputmode="numeric" placeholder="DNI de 8 dígitos" value="{{ prueba.dni if prueba else '' }}" required style="max-width:220px">
+      <button class="btn btn-primary"><i class="bi bi-search me-1"></i>Consultar</button></form>
+    {% if prueba %}
+      {% if prueba.ok %}
+      <div class="ficha-dni ok"><span class="avatar">{{ prueba.nombre_completo|iniciales }}</span><div>
+        <b>{{ prueba.nombre_completo }}</b><br><small class="text-muted">DNI {{ prueba.dni }}{% if prueba.fecha_nacimiento %} · nació el {{ prueba.fecha_nacimiento }}{% endif %}{% if prueba.sexo %} · sexo {{ prueba.sexo }}{% endif %}</small><br>
+        <small class="text-success">{{ prueba.mensaje }}</small></div></div>
+      {% else %}
+      <div class="ficha-dni error"><i class="bi bi-exclamation-circle fs-3 text-danger"></i><div><b>Sin datos</b><br><small class="text-muted">{{ prueba.mensaje }}</small></div></div>
+      {% endif %}
+    {% endif %}
+    <p class="small text-muted mt-3 mb-0">Cada consulta queda en la auditoría y consume un crédito del plan del proveedor. Los pacientes ya registrados se buscan primero en la base de datos y no consumen créditos.</p>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header"><i class="bi bi-plug text-primary"></i><h2>Proveedores de API de DNI</h2></div>
+    <div class="table-responsive"><table class="table">
+      <thead><tr><th>Proveedor</th><th>Plan</th><th>Variable</th></tr></thead><tbody>
+      {% for clave, p in proveedores.items() %}
+      <tr><td><b>{{ p.nombre }}</b>{% if prov.clave == clave %} <span class="chip chip-nueva">en uso</span>{% endif %}<br><a class="small" href="{{ p.registro }}" target="_blank" rel="noopener">{{ p.registro }}</a></td>
+        <td class="small">{{ p.plan }}</td><td><span class="codigo">DNI_API_PROVEEDOR={{ clave }}</span></td></tr>
+      {% endfor %}</tbody></table></div>
+    <div class="card-body small text-muted pt-2">Para cambiar de proveedor: edite <span class="codigo">DNI_API_PROVEEDOR</span> y <span class="codigo">DNI_API_TOKEN</span> en el archivo .env
+      (o en Vercel → Environment Variables) y reinicie.</div></div></div>
+</div>
+{% endblock %}

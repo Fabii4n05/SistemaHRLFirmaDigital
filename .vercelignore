@@ -1,0 +1,8 @@
+.env
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+instance/
+herramientas/certificados_prueba/
+*.zip

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado, persona, vacio, kpi as tarjeta %}
+{% block titulo %}Farmacia{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><div class="migas">Proceso 4 · Farmacia</div><h1>Recetas y dispensación</h1>
+  <p>Solo se dispensan recetas con firma digital válida del médico tratante. Antes de dispensar, el sistema vuelve a verificar el archivo firmado.</p></div></div>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.por_dispensar, "Firmadas por dispensar", "bi-capsule", "tono-azul") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.sin_firma, "Esperando firma del médico", "bi-hourglass-split", "tono-ambar") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.dispensadas_hoy, "Dispensadas hoy", "bi-bag-check", "tono-verde") }}</div>
+  <div class="col-sm-6 col-xl-3">{{ tarjeta(kpi.stock_bajo, "Medicamentos con stock bajo", "bi-exclamation-triangle", "tono-rojo" if kpi.stock_bajo else "tono-teal") }}</div>
+</div>
+<div class="row g-4">
+  <div class="col-xl-8"><div class="card">
+    <div class="card-header"><i class="bi bi-prescription2 text-primary"></i><h2>Recetas</h2>
+      <div class="acc btn-group btn-group-sm">
+        {% for v, t in [('', 'Todas'), ('FIRMADA', 'Por dispensar'), ('PENDIENTE_FIRMA', 'Sin firma'), ('DISPENSADA', 'Dispensadas')] %}
+        <a class="btn {{ 'btn-primary' if filtro == v else 'btn-light' }}" href="{{ url_for('farmacia', estado=v) }}">{{ t }}</a>{% endfor %}
+      </div></div>
+    <div class="table-responsive"><table class="table table-hover">
+      <thead><tr><th>Receta</th><th>Paciente y médico</th><th>Medicamentos</th><th>Estado</th><th></th></tr></thead><tbody>
+      {% for r in recetas %}
+      <tr><td><span class="codigo">{{ r.documento.codigo if r.documento else r.id }}</span><br><small class="text-muted">{{ r.creado_en|hace }}</small></td>
+        <td>{{ persona(r.atencion.paciente.nombres ~ ' ' ~ r.atencion.paciente.apellidos, r.atencion.medico.nombre) }}</td>
+        <td class="small">{% for it in r.items %}{{ it.medicamento.nombre }} ×{{ it.cantidad }}{{ '<br>'|safe if not loop.last }}{% endfor %}</td>
+        <td>{{ estado(r.estado) }}</td>
+        <td class="text-end"><a class="btn {{ 'btn-primary' if r.estado == 'FIRMADA' else 'btn-light' }} btn-sm" href="{{ url_for('receta', rid=r.id) }}">Abrir</a></td></tr>
+      {% else %}<tr><td colspan="5">{{ vacio("bi-capsule", "No hay recetas con este filtro.") }}</td></tr>{% endfor %}
+      </tbody></table></div></div></div>
+  <div class="col-xl-4"><div class="card"><div class="card-header"><i class="bi bi-box-seam text-primary"></i><h2>Stock de medicamentos</h2></div>
+    <ul class="list-group list-group-flush">
+      {% for m in medicamentos %}<li class="list-group-item d-flex justify-content-between align-items-center"><div><b class="small d-block">{{ m.nombre }}</b><small class="text-muted">{{ m.presentacion }}</small></div>
+        <span class="est {{ 'est-mal' if m.stock < m.stock_minimo else 'est-ok' }}">{{ m.stock }}</span></li>{% endfor %}
+    </ul></div></div>
+</div>
+{% endblock %}

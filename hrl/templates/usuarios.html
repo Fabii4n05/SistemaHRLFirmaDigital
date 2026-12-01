@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import estado, persona, vacio %}
+{% block titulo %}Usuarios{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><div class="migas">Gestión DITI</div><h1>Usuarios y accesos</h1>
+    <p>Altas, aprobaciones, bloqueos y claves (política POL-SI-03). El DNI de cada médico es el que se compara con el certificado de su DNIe.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('usuario_nuevo') }}"><i class="bi bi-person-plus me-1"></i>Nuevo usuario</a>
+</div>
+
+<div class="card mb-4" id="solicitudes" {% if pendientes %}style="border-color:#F5D58A"{% endif %}>
+  <div class="card-header" {% if pendientes %}style="background:#FFFBF0"{% endif %}><i class="bi bi-person-plus text-warning"></i><h2>Solicitudes de acceso por aprobar</h2><span class="chip ms-1">{{ pendientes|length }}</span></div>
+  {% if pendientes %}
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Solicitante</th><th>Tipo de cuenta</th><th>DNI</th><th>Colegiatura</th><th>Correo</th><th>Solicitada</th><th></th></tr></thead><tbody>
+    {% for u in pendientes %}
+    <tr><td>{{ persona(u.nombre, u.usuario) }}</td><td>{{ u.nombre_rol }}</td><td>{{ u.dni }}</td><td>{{ u.colegiatura or '—' }}</td><td class="small">{{ u.correo or '—' }}</td><td>{{ u.creado_en|hace }}</td>
+      <td class="text-end text-nowrap">
+        <form class="d-inline" method="post" action="{{ url_for('usuario_aprobar', uid=u.id) }}">{{ csrf() }}<button class="btn btn-success btn-sm"><i class="bi bi-check2 me-1"></i>Aprobar</button></form>
+        <form class="d-inline" method="post" action="{{ url_for('usuario_rechazar', uid=u.id) }}" data-confirmar="¿Rechazar la solicitud de {{ u.nombre }}?">{{ csrf() }}<button class="btn btn-light btn-sm text-danger">Rechazar</button></form></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<div class="card-body">{{ vacio("bi-inbox", "No hay solicitudes pendientes.") }}</div>{% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header flex-wrap"><i class="bi bi-people text-primary"></i><h2>Usuarios</h2>
+    <form class="acc d-flex gap-2" method="get">
+      <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Nombre, usuario o DNI" style="width:200px">
+      <select class="form-select form-select-sm" name="rol" onchange="this.form.submit()" style="width:160px"><option value="">Todos los roles</option>
+        {% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if rol == k }}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn btn-light btn-sm"><i class="bi bi-search"></i></button>
+    </form></div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Usuario</th><th>Rol</th><th>DNI</th><th>Estado</th><th>Último ingreso</th><th></th></tr></thead><tbody>
+    {% for u in usuarios %}
+    {% set bloqueado = u.bloqueado_hasta and u.bloqueado_hasta > ahora %}
+    <tr><td>{{ persona(u.nombre, u.usuario ~ ((' · ' ~ u.colegiatura) if u.colegiatura else '')) }}</td><td>{{ u.nombre_rol }}</td><td>{{ u.dni or '—' }}</td>
+      <td>{{ estado(u.estado) }}{% if bloqueado %} <span class="est est-mal">Bloqueado</span>{% endif %}{% if u.debe_cambiar_clave %} <span class="chip">Clave temporal</span>{% endif %}</td>
+      <td class="small">{{ u.ultimo_ingreso|fecha if u.ultimo_ingreso else 'Nunca' }}</td>
+      <td class="text-end">
+        <div class="dropdown">
+          <button class="btn btn-light btn-sm" data-bs-toggle="dropdown"><i class="bi bi-three-dots"></i></button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#editar-{{ u.id }}"><i class="bi bi-pencil me-2"></i>Editar datos</a></li>
+            {% if bloqueado %}<li><form method="post" action="{{ url_for('usuario_desbloquear', uid=u.id) }}">{{ csrf() }}<button class="dropdown-item"><i class="bi bi-unlock me-2"></i>Desbloquear</button></form></li>{% endif %}
+            <li><form method="post" action="{{ url_for('usuario_restablecer', uid=u.id) }}" data-confirmar="¿Generar una clave temporal para {{ u.usuario }}? Verifique antes su identidad.">{{ csrf() }}
+              <button class="dropdown-item"><i class="bi bi-arrow-clockwise me-2"></i>Restablecer clave</button></form></li>
+            {% if u.id != usuario.id and u.estado in ('ACTIVO','INACTIVO') %}<li><form method="post" action="{{ url_for('usuario_estado', uid=u.id) }}" data-confirmar="¿{{ 'Desactivar' if u.estado == 'ACTIVO' else 'Activar' }} la cuenta de {{ u.usuario }}?">{{ csrf() }}
+              <button class="dropdown-item {{ 'text-danger' if u.estado == 'ACTIVO' }}"><i class="bi bi-toggle-on me-2"></i>{{ 'Desactivar (baja)' if u.estado == 'ACTIVO' else 'Activar' }}</button></form></li>{% endif %}
+          </ul>
+        </div>
+        <div class="modal fade text-start" id="editar-{{ u.id }}" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+          <form method="post" action="{{ url_for('usuario_editar', uid=u.id) }}">{{ csrf() }}
+            <div class="modal-header"><h5 class="modal-title">Editar {{ u.usuario }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body"><div class="row g-3">
+              <div class="col-12"><label class="form-label">Nombre completo</label><input class="form-control" name="nombre" value="{{ u.nombre }}"></div>
+              <div class="col-6"><label class="form-label">DNI</label><input class="form-control" name="dni" value="{{ u.dni or '' }}" maxlength="8"></div>
+              <div class="col-6"><label class="form-label">Colegiatura</label><input class="form-control" name="colegiatura" value="{{ u.colegiatura or '' }}"></div>
+              <div class="col-12"><label class="form-label">Correo</label><input class="form-control" name="correo" value="{{ u.correo or '' }}"></div>
+              {% if u.rol == 'MEDICO' %}<div class="col-12"><label class="form-label">Especialidad</label><select class="form-select" name="especialidad_id">
+                {% for e in especialidades %}<option value="{{ e.id }}" {{ 'selected' if u.especialidad_id == e.id }}>{{ e.nombre }}</option>{% endfor %}</select></div>
+              <div class="col-12"><div class="alert alert-info small mb-0"><i class="bi bi-info-circle"></i><div>El DNI debe ser el mismo del DNIe con el que el médico firmará: el sistema los compara en cada firma.</div></div></div>{% endif %}
+            </div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Guardar</button></div>
+          </form></div></div></div>
+      </td></tr>
+    {% else %}<tr><td colspan="6">{{ vacio("bi-people", "Sin usuarios con este filtro.") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}

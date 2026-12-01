@@ -1,0 +1,32 @@
+{% macro estado(e) -%}
+{%- set m = {"PROGRAMADA":("est-in","Programada"),"ATENDIDA":("est-ok","Atendida"),"CANCELADA":("est-gris","Cancelada"),
+  "PENDIENTE_FIRMA":("est-av","Pendiente de firma"),"PENDIENTE":("est-av","Pendiente"),"FIRMADA":("est-ok","Firmada"),
+  "FIRMADO":("est-ok","Firmado"),"DISPENSADA":("est-in","Dispensada"),"ACEPTADO":("est-ok","Aceptado"),"RECHAZADO":("est-mal","Rechazado"),
+  "ACTIVO":("est-ok","Activo"),"INACTIVO":("est-gris","Inactivo"),"RECHAZADA":("est-mal","Rechazada")} -%}
+{%- set c = m.get(e, ("est-in", e.replace('_',' ').capitalize())) -%}
+<span class="est {{ c[0] }}">{{ c[1] }}</span>
+{%- endmacro %}
+
+{% macro persona(nombre, sub="", iniciales=None) -%}
+<div class="persona"><span class="avatar">{{ iniciales or nombre|iniciales }}</span>
+  <div><b>{{ nombre }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</div></div>
+{%- endmacro %}
+
+{% macro vacio(icono, texto) -%}
+<div class="vacio"><i class="bi {{ icono }}"></i>{{ texto }}</div>
+{%- endmacro %}
+
+{% macro kpi(valor, titulo, icono, tono="tono-azul", sub="", sub_clase="text-muted") -%}
+<div class="kpi"><div class="ic {{ tono }}"><i class="bi {{ icono }}"></i></div>
+  <div><div class="v">{{ valor }}</div><div class="t">{{ titulo }}</div>{% if sub %}<div class="s {{ sub_clase }}">{{ sub }}</div>{% endif %}</div></div>
+{%- endmacro %}
+
+{% macro mensajes() -%}
+{% with mensajes = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in mensajes %}
+  {% set t = {"ok":("success","bi-check-circle-fill"),"error":("danger","bi-exclamation-triangle-fill"),"warning":("warning","bi-hourglass-split"),"info":("info","bi-info-circle-fill")}.get(cat, ("info","bi-info-circle-fill")) %}
+  <div class="alert alert-{{ t[0] }} alert-dismissible fade show" role="alert"><i class="bi {{ t[1] }}"></i><div>{{ msg }}</div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button></div>
+  {% endfor %}
+{% endwith %}
+{%- endmacro %}

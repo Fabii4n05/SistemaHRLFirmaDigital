@@ -1,0 +1,110 @@
+{% from "_macros.html" import mensajes %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<title>{% block titulo %}Inicio{% endblock %} · HRL Digital</title>
+<link rel="icon" href="{{ url_for('static', filename='img/emblema.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ VERSION }}">
+{% block cabecera %}{% endblock %}
+</head>
+<body>
+{% set ep = request.endpoint or '' %}
+<div class="app-shell">
+  <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="menuLateral" aria-label="Menú principal">
+    <div class="offcanvas-body">
+      <div class="d-flex align-items-center">
+        <a class="marca" href="{{ url_for('inicio') }}">
+          <img src="{{ url_for('static', filename='img/emblema.svg') }}" alt="">
+          <span><b>HRL Digital</b><small>Hospital Regional Lambayeque</small></span>
+        </a>
+        <button type="button" class="btn-close btn-close-white ms-auto me-3 d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#menuLateral" aria-label="Cerrar"></button>
+      </div>
+      <nav class="menu">
+        {% if usuario.rol in ('ADMISION','ADMIN') %}
+        <div class="menu-grupo">Atención al paciente</div>
+        <a href="{{ url_for('admision') }}" class="{{ 'activo' if ep == 'admision' }}"><i class="bi bi-calendar-check"></i>Cita médica</a>
+        <a href="{{ url_for('cita_nueva') }}" class="{{ 'activo' if ep == 'cita_nueva' }}"><i class="bi bi-calendar2-plus"></i>Programar cita</a>
+        <a href="{{ url_for('pacientes') }}" class="{{ 'activo' if ep in ('pacientes','paciente_nuevo','paciente_detalle') }}"><i class="bi bi-people"></i>Pacientes</a>
+        {% endif %}
+        {% if usuario.rol == 'MEDICO' %}
+        <div class="menu-grupo">Consulta externa</div>
+        <a href="{{ url_for('medico') }}" class="{{ 'activo' if ep in ('medico','atender','atencion','doc_resultado') }}"><i class="bi bi-clipboard2-pulse"></i>Mi agenda y diagnóstico</a>
+        {% endif %}
+        {% if usuario.rol in ('FARMACIA','ADMIN') %}
+        <div class="menu-grupo">Farmacia</div>
+        <a href="{{ url_for('farmacia') }}" class="{{ 'activo' if ep in ('farmacia','receta') }}"><i class="bi bi-capsule"></i>Recetas y dispensación</a>
+        {% endif %}
+        {% if usuario.rol == 'ADMIN' %}
+        <div class="menu-grupo">Gestión DITI</div>
+        <a href="{{ url_for('reporte') }}" class="{{ 'activo' if ep == 'reporte' }}"><i class="bi bi-bar-chart-line"></i>Reporte y estadísticas</a>
+        <a href="{{ url_for('usuarios') }}" class="{{ 'activo' if ep in ('usuarios','usuario_nuevo') }}"><i class="bi bi-person-badge"></i>Usuarios
+          {% if solicitudes_pendientes %}<span class="badge rounded-pill text-bg-danger">{{ solicitudes_pendientes }}</span>{% endif %}</a>
+        <a href="{{ url_for('auditoria') }}" class="{{ 'activo' if ep == 'auditoria' }}"><i class="bi bi-journal-text"></i>Auditoría</a>
+        <a href="{{ url_for('integraciones') }}" class="{{ 'activo' if ep == 'integraciones' }}"><i class="bi bi-plug"></i>Integraciones</a>
+        <a href="{{ url_for('respaldo') }}" class="{{ 'activo' if ep == 'respaldo' }}"><i class="bi bi-cloud-arrow-down"></i>Respaldo</a>
+        {% endif %}
+        <div class="menu-grupo">Mi cuenta</div>
+        <a href="{{ url_for('notificaciones') }}" class="{{ 'activo' if ep == 'notificaciones' }}"><i class="bi bi-bell"></i>Notificaciones</a>
+        <a href="{{ url_for('cambiar_clave') }}" class="{{ 'activo' if ep == 'cambiar_clave' }}"><i class="bi bi-key"></i>Cambiar clave</a>
+        <a href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i>Cerrar sesión</a>
+      </nav>
+      <div class="sidebar-pie">
+        <div class="sello"><i class="bi bi-shield-check fs-5"></i><div>Firma digital con DNIe<br>ISO/IEC 27001 · Ley 29733</div></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="contenido">
+    <header class="topbar">
+      <button class="btn-icono d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-label="Abrir menú"><i class="bi bi-list"></i></button>
+      <div class="titulo">{% block titulo_barra %}{{ self.titulo() }}{% endblock %}<small>{{ (hoy|fecha_larga)|capitalize }}</small></div>
+      <div class="acciones">
+        <div class="dropdown">
+          <button class="btn-icono" id="campana" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notificaciones">
+            <i class="bi bi-bell"></i><span class="contador d-none" id="contador-notif">0</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end panel-notif">
+            <div class="cab"><div><b>Notificaciones</b><br><span class="estado-rt" id="estado-rt"><span class="luz"></span><span class="txt">Conectando…</span></span></div>
+              <a href="#" class="small fw-semibold text-decoration-none" id="leer-todas">Marcar todas como leídas</a></div>
+            <div class="lista" id="lista-notif"><div class="vacio"><span class="spinner-border spinner-border-sm"></span></div></div>
+            <div class="pie"><a href="{{ url_for('notificaciones') }}" class="small fw-semibold text-decoration-none">Ver todas las notificaciones</a></div>
+          </div>
+        </div>
+        <div class="dropdown">
+          <button class="usuario-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar">{{ usuario.iniciales }}</span>
+            <span class="nom d-none d-md-block">{{ usuario.nombre }}<small>{{ usuario.nombre_rol }}</small></span>
+            <i class="bi bi-chevron-down small text-muted d-none d-md-inline"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li class="px-3 py-2 small"><b>{{ usuario.nombre }}</b><br><span class="text-muted">{{ usuario.usuario }} · {{ usuario.nombre_rol }}</span>
+              {% if usuario.dni %}<br><span class="text-muted">DNI {{ usuario.dni }}</span>{% endif %}
+              <br><span class="text-muted"><i class="bi bi-clock-history"></i> Último ingreso anterior: {{ usuario.ingreso_anterior|fecha if usuario.ingreso_anterior else 'primer ingreso' }}</span></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('cambiar_clave') }}"><i class="bi bi-key me-2"></i>Cambiar clave</a></li>
+            <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</a></li>
+          </ul>
+        </div>
+      </div>
+    </header>
+    <main class="pagina">
+      {{ mensajes() }}
+      {% block contenido %}{% endblock %}
+    </main>
+    <footer class="pie-app">© {{ hoy.year }} Hospital Regional Lambayeque · DITI · HRL Digital v{{ VERSION }} · Uso exclusivo del personal autorizado ·
+      La sesión se cierra tras {{ minutos_sesion }} minutos de inactividad.</footer>
+  </div>
+</div>
+<div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+<script>window.HRL = {csrf: {{ csrf_token()|tojson }}, realtime: {{ realtime|tojson }}};</script>
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+{% if realtime %}<script src="{{ url_for('static', filename='vendor/supabase/supabase.min.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}?v={{ VERSION }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Validación de la firma{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><div class="migas"><a href="{{ url_for('atencion', aid=doc.atencion_id) }}">Atención {{ doc.atencion_id }}</a> / Validación</div>
+  <h1>Validación de la firma · {{ doc.codigo }}</h1><p>{{ doc.nombre_tipo }} · archivo subido: <span class="codigo">{{ intento.nombre_archivo }}</span> · {{ intento.fecha|fecha }}</p></div></div>
+{% if res.aceptado %}
+  <div class="resultado ok mb-4"><i class="bi bi-patch-check-fill"></i><div><b class="fs-5">Firma aceptada</b><br>El documento quedó firmado y bloqueado.</div></div>
+{% else %}
+  <div class="resultado mal mb-4"><i class="bi bi-x-octagon-fill"></i><div><b class="fs-5">Firma rechazada</b><br>Revise las comprobaciones marcadas en rojo, corrija y vuelva a subir el PDF.</div></div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card"><div class="card-header"><i class="bi bi-list-check text-primary"></i><h2>Comprobaciones</h2></div><div class="card-body py-1">
+    {% set ocultas = ([] if config.VALIDAR_DNI_MEDICO else ['El DNI del certificado coincide con el del médico'])
+                   + ([] if config.EXIGIR_CADENA_RENIEC else ['Cadena de confianza hasta la entidad emisora (RENIEC)']) %}
+    {% for c in res.comprobaciones if c.nombre not in ocultas %}
+    <div class="check"><div class="ic">{% if c.ok %}<i class="bi bi-check-circle-fill text-success"></i>{% elif c.obligatoria %}<i class="bi bi-x-circle-fill text-danger"></i>{% else %}<i class="bi bi-exclamation-triangle-fill text-warning"></i>{% endif %}</div>
+      <div><b>{{ c.nombre }}</b>{% if not c.obligatoria %} <span class="chip">informativa</span>{% endif %}<div class="det">{{ c.detalle }}</div></div></div>
+    {% endfor %}
+  </div></div></div>
+  {% if res.firmante %}
+  <div class="col-lg-5"><div class="card"><div class="card-header"><i class="bi bi-person-vcard text-primary"></i><h2>Certificado del firmante</h2></div><div class="card-body">
+    <dl class="mb-0 small">
+      <dt class="text-muted">Nombre en el certificado</dt><dd>{{ res.firmante.nombre }}</dd>
+      <dt class="text-muted">DNI en el certificado</dt><dd>{{ res.firmante.dni or '—' }}</dd>
+      <dt class="text-muted">Entidad emisora</dt><dd>{{ res.firmante.emisor }}</dd>
+      <dt class="text-muted">Fecha de firma</dt><dd>{{ res.firmante.fecha|fecha }}</dd>
+      <dt class="text-muted">SHA-256 del archivo subido</dt><dd class="text-break"><span class="codigo">{{ intento.hash_archivo }}</span></dd>
+    </dl></div></div></div>
+  {% endif %}
+</div>
+<a class="btn btn-primary mt-4" href="{{ url_for('atencion', aid=doc.atencion_id) }}"><i class="bi bi-arrow-left me-1"></i>Volver a la atención</a>
+{% endblock %}

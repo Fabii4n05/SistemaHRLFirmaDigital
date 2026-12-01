@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titulo %}Registrar paciente{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><div class="migas"><a href="{{ url_for('pacientes') }}">Pacientes</a> / Nuevo</div><h1>Registrar paciente</h1>
+  <p>Escriba el DNI del paciente: sus datos se obtienen del padrón de RENIEC y se guardan tal cual.</p></div></div>
+<form method="post" data-espera="Guardando…" id="form-paciente">
+  {{ csrf() }}
+  <div class="card" style="max-width:760px"><div class="card-header"><i class="bi bi-person-vcard text-primary"></i><h2>Identificación</h2></div><div class="card-body">
+    <label class="form-label" for="dni">DNI del paciente</label>
+    <div class="input-group" style="max-width:320px"><input class="form-control" id="dni" name="dni" inputmode="numeric" maxlength="8" value="{{ f.get('dni','') }}" required placeholder="8 dígitos" autofocus>
+      <button class="btn btn-outline-primary" type="button" id="btn-dni" title="Consultar DNI"><i class="bi bi-search"></i></button></div>
+    <div id="ficha" class="mt-3"></div>
+    <div id="datos-manual" class="mt-3 d-none">
+      <div class="alert alert-warning small mb-3"><i class="bi bi-pencil-square"></i><div>El servicio de DNI no devolvió datos. Escriba los nombres y apellidos
+        <b>tal como figuran en el DNI</b> que presenta el paciente.</div></div>
+      <div class="row g-3">
+        <div class="col-sm-6"><label class="form-label" for="nombres">Nombres</label><input class="form-control" id="nombres" name="nombres" value="{{ f.get('nombres','') }}"></div>
+        <div class="col-sm-6"><label class="form-label" for="apellidos">Apellidos</label><input class="form-control" id="apellidos" name="apellidos" value="{{ f.get('apellidos','') }}"></div>
+      </div>
+    </div>
+    <div id="datos-nuevo" class="mt-3 d-none">
+      <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="tiene_sis" name="tiene_sis" value="1" {{ 'checked' if f.get('tiene_sis') }}>
+        <label class="form-check-label fw-semibold" for="tiene_sis">Afiliado al SIS</label></div>
+    </div>
+  </div></div>
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-primary" id="btn-guardar" disabled><i class="bi bi-check2 me-1"></i>Guardar y programar cita</button>
+    <a class="btn btn-light" href="{{ url_for('pacientes') }}">Cancelar</a></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const dni = $("dni"), ficha = $("ficha"), manual = $("datos-manual"), nuevo = $("datos-nuevo"), guardar = $("btn-guardar");
+  const nom = $("nombres"), ape = $("apellidos");
+  let ultimo = "";
+  function estado(puedeGuardar, conManual) {
+    guardar.disabled = !puedeGuardar;
+    manual.classList.toggle("d-none", !conManual);
+    nom.required = ape.required = conManual;
+    nuevo.classList.toggle("d-none", !puedeGuardar);
+  }
+  async function buscar() {
+    const v = dni.value.trim();
+    if (!/^\d{8}$/.test(v) || v === ultimo) return;
+    ultimo = v;
+    estado(false, false);
+    ficha.innerHTML = '<div class="ficha-dni"><span class="spinner-border spinner-border-sm"></span> Consultando DNI ' + v + '…</div>';
+    const r = await HRL.consultarDNI(`/api/dni/${v}`);
+    if (dni.value.trim() !== v) return;
+    if (r.ok && r.fuente === "LOCAL") {
+      ficha.innerHTML = `<div class="ficha-dni ok"><span class="avatar">${HRL.iniciales(r.nombre_completo)}</span><div class="flex-grow-1">
+        <div class="d-flex gap-2 align-items-center flex-wrap"><b class="fs-6">${HRL.esc(r.nombre_completo)}</b>${HRL.etiquetaFuente("LOCAL")}</div>
+        <small class="text-muted">DNI ${v} · Ya está registrado en el hospital.</small></div>
+        <a class="btn btn-primary btn-sm" href="/admision/citas/nueva?dni=${v}"><i class="bi bi-calendar2-plus me-1"></i>Programar cita</a></div>`;
+    } else if (r.ok) {
+      ficha.innerHTML = `<div class="ficha-dni nuevo"><span class="avatar">${HRL.iniciales(r.nombre_completo)}</span><div class="flex-grow-1">
+        <div class="d-flex gap-2 align-items-center flex-wrap"><b class="fs-6">${HRL.esc(r.nombre_completo)}</b>${HRL.etiquetaFuente(r.fuente, r.proveedor)}</div>
+        <small class="text-muted">DNI ${v}${HRL.datosExtra(r)}</small></div></div>`;
+      estado(true, false);
+    } else {
+      ficha.innerHTML = `<div class="ficha-dni error"><i class="bi bi-exclamation-circle fs-3 text-danger"></i><div class="flex-grow-1"><b>DNI ${v}</b><br>
+        <small class="text-muted">${HRL.esc(r.mensaje || "Sin datos.")}</small></div>
+        <button type="button" class="btn btn-light btn-sm text-nowrap" id="btn-manual"><i class="bi bi-pencil me-1"></i>Escribir datos del DNI</button></div>`;
+      $("btn-manual").addEventListener("click", () => { estado(true, true); nom.focus(); });
+    }
+  }
+  dni.addEventListener("input", () => {
+    dni.value = dni.value.replace(/\D/g, "").slice(0, 8);
+    if (dni.value.length === 8) buscar(); else { ultimo = ""; ficha.innerHTML = ""; estado(false, false); }
+  });
+  $("btn-dni").addEventListener("click", () => { ultimo = ""; buscar(); });
+  if (dni.value.length === 8) buscar();
+  {% if f.get('nombres') %}estado(true, true);{% endif %}
+})();
+</script>
+{% endblock %}
